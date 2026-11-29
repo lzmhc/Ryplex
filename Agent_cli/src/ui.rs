@@ -1,11 +1,11 @@
 use std::format;
-
 use crate::event::AgentEvent;
 use crate::{app::App};
-use ratatui::style::Stylize;
+use ratatui::layout::Alignment;
+use ratatui::style::{Stylize};
 use ratatui::{layout::Rect, widgets::ListItem};
-use ratatui::widgets::{Clear, HighlightSpacing, List, Wrap};
-use unicode_width::UnicodeWidthChar;
+use ratatui::widgets::{Clear, HighlightSpacing, List, ScrollbarState, Wrap};
+use ratatui_image::{StatefulImage, protocol::StatefulProtocol};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout},
@@ -14,50 +14,112 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph, Scrollbar, ScrollbarOrientation},
 };
 
-pub fn draw(frame: &mut Frame, app: &mut App) {
+pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut StatefulProtocol>) {
+
     let layout = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Length(15),
+            Constraint::Fill(1)
+        ]).split(frame.area());
+
+    let left_area = layout[0];
+    let center_area = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(2), // Header
-            Constraint::Min(1),    // Chat
-            Constraint::Length(3), // Input
-            Constraint::Length(1), // Footer
-        ])
-        .split(frame.area());
+            Constraint::Fill(1),
+            Constraint::Length(3)
+        ]).split(layout[1]);
 
-    draw_header(frame, layout[0], app);
+    draw_left(frame, left_area, app, sidebar_image);
 
-    draw_chat(frame, layout[1], app);
+    draw_chat(frame, center_area[0], app);
 
-    draw_input(frame, layout[2], app);
-
-    draw_footer(frame, layout[3]);
+    draw_input(frame, center_area[1], app);
 
     if app.show_session_popup {
         draw_session_popup(frame, frame.area(), app)
     }
 }
 
-fn draw_header(frame: &mut Frame, area: ratatui::layout::Rect, app: &App) {
-    let title = if let Some(status) = &app.status {
-        format!(
-            "{}  Model:{}  Reason:{} ",
-            status.name, status.model, status.model_reasoning_effort
-        )
+fn draw_left(
+    frame: &mut Frame,
+    area: Rect,
+    app: &App,
+    sidebar_image: Option<&mut StatefulProtocol>,
+) {
+    let rows = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Length(2),
+            Constraint::Length(1),
+            Constraint::Length(2),
+            Constraint::Length(2),
+            Constraint::Fill(1),
+            Constraint::Length(10)
+        ]).split(area);
+    let os = if let Some(status) = &app.status {
+        format!("{}", status.name)
     } else {
         "Loading...".to_string()
     };
-    let header = Paragraph::new(title)
+    let model = if let Some(status) = &app.status {
+        format!("{}", status.model)
+    } else {
+        "Loading...".to_string()
+    };
+    let reason = if let Some(status) = &app.status {
+        format!("{}", status.model_reasoning_effort)
+    } else {
+        "Loading...".to_string()
+    };
+    let left_os = Paragraph::new(os)
         .style(
             Style::default()
-                .fg(Color::LightGreen)
-                .add_modifier(Modifier::BOLD),
-        )
+            .fg(Color::LightGreen)
+        );
+    let left_model = Paragraph::new(model)
+    .style(
+        Style::default()
+        .fg(Color::LightGreen)
+    );
+    let left_reason = Paragraph::new(reason)
+    .style(
+        Style::default()
+        .fg(Color::LightGreen)
+    ).block(Block::default().borders(Borders::BOTTOM));
+    let help_l = Paragraph::new("Ctrl_L:Sessions")
+        .style(Style::default().fg(Color::DarkGray));
+    let help_c = Paragraph::new("Ctrl_C:Exit")
+        .style(Style::default().fg(Color::DarkGray))
         .block(Block::default().borders(Borders::BOTTOM));
-    frame.render_widget(header, area);
+    let max_scroll = app.max_scroll;
+    let scroll = app.scroll;
+    let scroll_line = Paragraph::new(format!("m:{max_scroll} c:{scroll}"))
+        .style(Style::default().fg(Color::LightMagenta))
+        .block(Block::bordered().borders(Borders::BOTTOM));
+    frame.render_widget(left_os, rows[0]);
+    frame.render_widget(left_model, rows[1]);
+    frame.render_widget(left_reason, rows[2]);
+    frame.render_widget(help_l, rows[3]);
+    frame.render_widget(help_c, rows[4]);
+    frame.render_widget(scroll_line, rows[5]);
+    if let Some(image) = sidebar_image {
+        frame.render_stateful_widget(StatefulImage::new(), rows[7], image);
+    }
 }
 
 fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
+
+    let layout = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Fill(1),
+            Constraint::Length(2)
+        ]).split(area);
+
     let mut text = Text::default();
     let mut delta = true;
     for block in &app.blocks {
@@ -136,13 +198,16 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             }
         };
     }
-
-    let chat = Paragraph::new(text)
-        .scroll((app.scroll, 0))
-        .wrap(Wrap { trim: false });
-    frame.render_widget(chat, area);
+    let chat = Paragraph::new(text).wrap(Wrap { trim: false });
+    let scroll_height = layout[0].height;
+    app.max_scroll = chat.line_count(layout[0].width) as u16;
+    app.scroll = app.scroll.min(app.max_scroll.saturating_sub(scroll_height-5));
+    app.scrollbar = ScrollbarState::new(app.max_scroll.saturating_sub(scroll_height).into())
+        .position(usize::from(app.scroll));
+    frame.render_widget(chat.scroll((app.scroll, 0)), layout[0]);
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
-    frame.render_stateful_widget(scrollbar, area, &mut app.scrollbar);
+    // follow_buttom(layout[0], app);
+    frame.render_stateful_widget(scrollbar, layout[1], &mut app.scrollbar);
 }
 
 fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
@@ -156,21 +221,12 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
         .wrap(Wrap { trim: false })
         .block(block.clone());
     let inner_area = block.inner(area);
-    let cursor_x = inner_area.x + app.input.chars()
-        .map(|c| c.width().unwrap_or(0) as u16)
-        .sum::<u16>();
-    let cursor_y = inner_area.y;
+    // let cursor_x = inner_area.x + app.input.chars()
+    //     .map(|c| c.width().unwrap_or(0) as u16)
+    //     .sum::<u16>();
+    // let cursor_y = inner_area.y;
     frame.render_widget(input, area);
-    frame.set_cursor_position((cursor_x, cursor_y));
-}
-
-fn draw_footer(frame: &mut Frame, area: ratatui::layout::Rect) {
-    let footer = Paragraph::new(" Ctrl+L:Session Ctrl+R:Reasoning Ctrl+C:Exit ")
-        .style(Style::default()
-            .bg(Color::DarkGray)
-        );
-
-    frame.render_widget(footer, area);
+    // frame.set_cursor_position((cursor_x, cursor_y));
 }
 
 fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
@@ -199,4 +255,9 @@ fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
            .highlight_spacing(HighlightSpacing::Always);                                                                                                             
     frame.render_widget(Clear, popup_area);
     frame.render_stateful_widget(list, popup_area, &mut app.session_list_state);
+}
+
+fn follow_buttom(layout: Rect, app: &mut App){
+    let height = layout.height;
+    app.scroll = app.max_scroll.saturating_sub(height);
 }

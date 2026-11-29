@@ -11,6 +11,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
+use ratatui_image::picker::Picker;
 use std::{io, sync::mpsc, time::Duration};
 fn main() {
     if let Err(err) = run() {
@@ -24,11 +25,25 @@ fn main() {
 fn run() -> color_eyre::eyre::Result<()> {
     color_eyre::install()?;
 
+    let image_path = concat!(env!("CARGO_MANIFEST_DIR"), "/image.png");
+    let sidebar_source = match image::open(image_path) {
+        Ok(image) => Some(image),
+        Err(err) => {
+            eprintln!("Could not load sidebar image {image_path}: {err}");
+            None
+        }
+    };
+
     enable_raw_mode()?;
 
     let mut stdout = io::stdout();
 
     execute!(stdout, EnterAlternateScreen)?;
+
+    let mut sidebar_image = sidebar_source.map(|image| {
+        let picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
+        picker.new_resize_protocol(image)
+    });
 
     let backend = CrosstermBackend::new(stdout);
 
@@ -63,7 +78,7 @@ fn run() -> color_eyre::eyre::Result<()> {
             app.handle_agent_event(event);
         }
         terminal.draw(|f| {
-            ui::draw(f, &mut app);
+            ui::draw(f, &mut app, sidebar_image.as_mut());
         })?;
         if ct_event::poll(Duration::from_millis(16))? {
             if let Event::Key(key) = ct_event::read()? {
@@ -159,14 +174,15 @@ fn run() -> color_eyre::eyre::Result<()> {
                         });
                         app.clear();
                     }
+                    KeyCode::Home if !app.show_session_popup => {
+                        app.scroll = 0;
+                    }
                     KeyCode::Up => {
                         app.scroll = app.scroll.saturating_sub(1);
                     }
 
                     KeyCode::Down => {
-                        app.scroll += 1;
-
-                        app.scrollbar = app.scrollbar.position(app.scroll as usize);
+                        app.scroll = app.scroll.saturating_add(1);
                     }
                     KeyCode::Esc => {
                         app.clear();

@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 color-eyre = "0.6.5"
-ratatui = "0.30.2"
+ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
 ratatui-image = "11.1.0"
 crossterm = "0.29.0"
 serde = { version = "1.0.228", features = ["derive"] }

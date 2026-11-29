@@ -9,6 +9,7 @@ pub struct App {
 
     pub blocks: Vec<AgentEvent>,
 
+    pub max_scroll: u16,
     pub scroll: u16,
 
     pub scrollbar: ScrollbarState,
@@ -30,6 +31,7 @@ impl App {
             current_session_id: String::new(),
             input: String::new(),
             blocks: Vec::new(),
+            max_scroll: 0,
             scroll: 0,
             scrollbar: ScrollbarState::default(),
             status: None,

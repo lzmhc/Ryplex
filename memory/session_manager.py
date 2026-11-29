@@ -43,7 +43,7 @@ class SessionManager:
                 if line.strip():
                     record = json.loads(line)
                     messages.append(record)
-        return messages[-limit:]
+        return messages
 
     def list_sessions(self) -> List[Dict]:
         files = self.sessions_dir.glob("*.jsonl")

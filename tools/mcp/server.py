@@ -39,7 +39,7 @@ class ShellSession:
             r, _, _ = select.select([self.master], [], [], 10)
             if not r:
                 break
-            chunk = os.read(self.master, 1024 * 10)
+            chunk = os.read(self.master, 1024 * 20)
             print(chunk)
             if not chunk:
                 break

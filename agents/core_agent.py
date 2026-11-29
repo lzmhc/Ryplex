@@ -95,7 +95,6 @@ class CoreAgent:
         #     )
         #     self.messages.insert(0, SystemMessage(prompt).to_dict())
         try:
-            assistant = ""
             while True:
             # for i in range(0, 10):
                 # stream = self.adapter.stream_invoke(messages=self.messages, tools=tools)
