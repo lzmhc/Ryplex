@@ -2,6 +2,7 @@ use std::format;
 use crate::event::AgentEvent;
 use crate::{app::App};
 use ratatui::layout::Alignment;
+use ratatui::style::Color::White;
 use ratatui::style::{Stylize};
 use ratatui::{layout::Rect, widgets::ListItem};
 use ratatui::widgets::{Clear, HighlightSpacing, List, ScrollbarState, Wrap};
@@ -28,7 +29,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Fill(1),
-            Constraint::Length(3)
+            Constraint::Length(4)
         ]).split(layout[1]);
 
     draw_left(frame, left_area, app, sidebar_image);
@@ -36,6 +37,8 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
     draw_chat(frame, center_area[0], app);
 
     draw_input(frame, center_area[1], app);
+
+    app.bottom_line = frame.area().height - center_area[1].height;
 
     if app.show_session_popup {
         draw_session_popup(frame, frame.area(), app)
@@ -201,7 +204,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
     let chat = Paragraph::new(text).wrap(Wrap { trim: false });
     let scroll_height = layout[0].height;
     app.max_scroll = chat.line_count(layout[0].width) as u16;
-    app.scroll = app.scroll.min(app.max_scroll.saturating_sub(scroll_height-5));
+    app.scroll = app.scroll.min(app.max_scroll.saturating_sub(scroll_height));
     app.scrollbar = ScrollbarState::new(app.max_scroll.saturating_sub(scroll_height).into())
         .position(usize::from(app.scroll));
     frame.render_widget(chat.scroll((app.scroll, 0)), layout[0]);
@@ -211,6 +214,17 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
 }
 
 fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
+    let layout = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(1),
+            Constraint::Fill(1)
+        ]).split(area);
+    
+    let bottom = Paragraph::new("bottom")
+            .style(app.bottom_style)
+            .alignment(Alignment::Center);
+
     let block = Block::default()
         .style(Style::default()
             .bg(Color::Black)
@@ -220,12 +234,13 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
     let input = Paragraph::new(input_text)
         .wrap(Wrap { trim: false })
         .block(block.clone());
-    let inner_area = block.inner(area);
+    // let inner_area = block.inner(area);
     // let cursor_x = inner_area.x + app.input.chars()
     //     .map(|c| c.width().unwrap_or(0) as u16)
     //     .sum::<u16>();
     // let cursor_y = inner_area.y;
-    frame.render_widget(input, area);
+    frame.render_widget(bottom, layout[0]);
+    frame.render_widget(input, layout[1]);
     // frame.set_cursor_position((cursor_x, cursor_y));
 }
 
@@ -257,7 +272,18 @@ fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
     frame.render_stateful_widget(list, popup_area, &mut app.session_list_state);
 }
 
-fn follow_buttom(layout: Rect, app: &mut App){
-    let height = layout.height;
-    app.scroll = app.max_scroll.saturating_sub(height);
+pub fn follow_buttom(app: &mut App, row: u16){
+    if app.bottom_line == row{
+        app.scroll = app.max_scroll;
+    }
+}
+
+pub fn focus_buttom(app: &mut App, row: u16){
+    if app.bottom_line == row{
+        app.bottom_style = Style::default()
+            .fg(Color::White);
+    }else {
+        app.bottom_style = Style::default()
+            .fg(Color::DarkGray);
+    }
 }

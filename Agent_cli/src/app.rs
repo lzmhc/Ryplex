@@ -1,4 +1,4 @@
-use ratatui::{widgets::{ListState, ScrollbarState}};
+use ratatui::{style::{Color, Style}, widgets::{ListState, ScrollbarState}};
 
 use crate::{api::{AppStatus, SessionInfo}, event::{AgentEvent}};
 
@@ -11,6 +11,8 @@ pub struct App {
 
     pub max_scroll: u16,
     pub scroll: u16,
+    pub bottom_line: u16,
+    pub bottom_style: Style,
 
     pub scrollbar: ScrollbarState,
 
@@ -33,6 +35,8 @@ impl App {
             blocks: Vec::new(),
             max_scroll: 0,
             scroll: 0,
+            bottom_line: 65535,
+            bottom_style: Style::default().fg(Color::DarkGray),
             scrollbar: ScrollbarState::default(),
             status: None,
             show_reasoning: true,

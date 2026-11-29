@@ -6,9 +6,7 @@ mod ui;
 use crate::{event::AgentEvent};
 use app::App;
 use crossterm::{
-    event::{self as ct_event, Event, KeyCode, KeyModifiers},
-    execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    event::{self as ct_event, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyModifiers, MouseEventKind}, execute, terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
 use ratatui_image::picker::Picker;
@@ -39,6 +37,7 @@ fn run() -> color_eyre::eyre::Result<()> {
     let mut stdout = io::stdout();
 
     execute!(stdout, EnterAlternateScreen)?;
+    execute!(stdout, EnableMouseCapture)?;
 
     let mut sidebar_image = sidebar_source.map(|image| {
         let picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
@@ -81,115 +80,130 @@ fn run() -> color_eyre::eyre::Result<()> {
             ui::draw(f, &mut app, sidebar_image.as_mut());
         })?;
         if ct_event::poll(Duration::from_millis(16))? {
-            if let Event::Key(key) = ct_event::read()? {
-                match key.code {
-                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        break;
-                    }
-                    KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        app.toggle_reasoning();
-                    }
-                    KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        if !app.show_session_popup {
-                            let rt = tokio::runtime::Runtime::new()?;
-                            match rt.block_on(api::fetch_sessions()) {
-                                Ok(sessions) => {
-                                    app.update_sessions(sessions);
-                                    app.toggle_session();
-                                }
-                                Err(e) => {
-                                    eprintln!("Failed to fetch sessions: {e}");
+            let event_read = ct_event::read()?;
+            match event_read {
+                Event::Key(key) => {
+                    match key.code {
+                            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                break;
+                            }
+                            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                app.toggle_reasoning();
+                            }
+                            KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                if !app.show_session_popup {
+                                    let rt = tokio::runtime::Runtime::new()?;
+                                    match rt.block_on(api::fetch_sessions()) {
+                                        Ok(sessions) => {
+                                            app.update_sessions(sessions);
+                                            app.toggle_session();
+                                        }
+                                        Err(e) => {
+                                            eprintln!("Failed to fetch sessions: {e}");
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                    KeyCode::Up if app.show_session_popup => {
-                        app.session_list_prev();
-                    }
-                    KeyCode::Down if app.show_session_popup => {
-                        app.session_list_next();
-                    }
-                    KeyCode::Enter if app.show_session_popup => {
-                        let tx = tx.clone();
-                        if let Some(session_id) = app.select_current_session() {
-                            if session_id.is_empty() {
-                                let rt = tokio::runtime::Runtime::new().unwrap();
-                                match rt.block_on(api::start_new_session()) {
-                                    Ok(session_id) => {
-                                        app.current_session_id = session_id;
-                                    }
-                                    Err(e) => {
-                                        eprintln!("Failed to fetch session_id: {e}");
+                            KeyCode::Up if app.show_session_popup => {
+                                app.session_list_prev();
+                            }
+                            KeyCode::Down if app.show_session_popup => {
+                                app.session_list_next();
+                            }
+                            KeyCode::Enter if app.show_session_popup => {
+                                let tx = tx.clone();
+                                if let Some(session_id) = app.select_current_session() {
+                                    if session_id.is_empty() {
+                                        let rt = tokio::runtime::Runtime::new().unwrap();
+                                        match rt.block_on(api::start_new_session()) {
+                                            Ok(session_id) => {
+                                                app.current_session_id = session_id;
+                                            }
+                                            Err(e) => {
+                                                eprintln!("Failed to fetch session_id: {e}");
+                                            }
+                                        }
+                                    }else {
+                                        let session_id_clone = session_id.clone();
+                                        std::thread::spawn(move || {
+                                            let rt = tokio::runtime::Runtime::new().unwrap();
+                                            rt.block_on(async {
+                                                match api::fetch_session_history(session_id_clone).await {
+                                                    Ok(history) => {
+                                                        for event in history {
+                                                            let _ = tx.send(event);
+                                                        }
+                                                    }
+                                                    Err(e) => {
+                                                        eprintln!("Failed to fetch session history: {e}");
+                                                    }
+                                                }
+                                            });
+                                        });
                                     }
                                 }
-                            }else {
-                                let session_id_clone = session_id.clone();
+                            }
+
+                            KeyCode::Esc if app.show_session_popup => {
+                                app.close_session_popup();
+                            }
+
+                            KeyCode::Char(c) => {
+                                app.insert_char(c);
+                            }
+
+                            KeyCode::Backspace => {
+                                app.backspace();
+                            }
+
+                            KeyCode::Enter => {
+                                let prompt = app.input.clone();
+                                let session_id = app.current_session_id.clone();
+                                
+                                if prompt.trim().is_empty() {
+                                    continue;
+                                }
+                                app.blocks.push(AgentEvent::User { content: prompt.clone() });
+                                let tx = tx.clone();
                                 std::thread::spawn(move || {
                                     let rt = tokio::runtime::Runtime::new().unwrap();
                                     rt.block_on(async {
-                                        match api::fetch_session_history(session_id_clone).await {
-                                            Ok(history) => {
-                                                for event in history {
-                                                    let _ = tx.send(event);
-                                                }
-                                            }
-                                            Err(e) => {
-                                                eprintln!("Failed to fetch session history: {e}");
-                                            }
+                                        if let Err(e) = api::chat(prompt, session_id, tx).await {
+                                            eprintln!("{e}");
                                         }
                                     });
                                 });
+                                app.clear();
                             }
-                        }
-                    }
+                            KeyCode::Home if !app.show_session_popup => {
+                                app.scroll = 0;
+                            }
+                            KeyCode::Up => {
+                                app.scroll = app.scroll.saturating_sub(1);
+                            }
 
-                    KeyCode::Esc if app.show_session_popup => {
-                        app.close_session_popup();
-                    }
+                            KeyCode::Down => {
+                                app.scroll = app.scroll.saturating_add(1);
+                            }
+                            KeyCode::Esc => {
+                                app.clear();
+                            }
 
-                    KeyCode::Char(c) => {
-                        app.insert_char(c);
+                            _ => {}
                     }
-
-                    KeyCode::Backspace => {
-                        app.backspace();
-                    }
-
-                    KeyCode::Enter => {
-                        let prompt = app.input.clone();
-                        let session_id = app.current_session_id.clone();
-                        
-                        if prompt.trim().is_empty() {
-                            continue;
-                        }
-                        app.blocks.push(AgentEvent::User { content: prompt.clone() });
-                        let tx = tx.clone();
-                        std::thread::spawn(move || {
-                            let rt = tokio::runtime::Runtime::new().unwrap();
-                            rt.block_on(async {
-                                if let Err(e) = api::chat(prompt, session_id, tx).await {
-                                    eprintln!("{e}");
-                                }
-                            });
-                        });
-                        app.clear();
-                    }
-                    KeyCode::Home if !app.show_session_popup => {
-                        app.scroll = 0;
-                    }
-                    KeyCode::Up => {
-                        app.scroll = app.scroll.saturating_sub(1);
-                    }
-
-                    KeyCode::Down => {
-                        app.scroll = app.scroll.saturating_add(1);
-                    }
-                    KeyCode::Esc => {
-                        app.clear();
-                    }
-
-                    _ => {}
                 }
+                Event::Mouse(mouse) => {
+                    match mouse.kind{
+                        MouseEventKind::Down(_) => {
+                            ui::follow_buttom(&mut app, mouse.row);
+                        }
+                        MouseEventKind::Moved => {
+                            ui::focus_buttom(&mut app, mouse.row);
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
             }
         }
     }
@@ -197,7 +211,7 @@ fn run() -> color_eyre::eyre::Result<()> {
     disable_raw_mode()?;
 
     execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-
+    execute!(std::io::stdout(), DisableMouseCapture)?;
     terminal.show_cursor()?;
 
     Ok(())
