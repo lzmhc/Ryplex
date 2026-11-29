@@ -2,7 +2,6 @@ use std::format;
 use crate::event::AgentEvent;
 use crate::{app::App};
 use ratatui::layout::Alignment;
-use ratatui::style::Color::White;
 use ratatui::style::{Stylize};
 use ratatui::{layout::Rect, widgets::ListItem};
 use ratatui::widgets::{Clear, HighlightSpacing, List, ScrollbarState, Wrap};

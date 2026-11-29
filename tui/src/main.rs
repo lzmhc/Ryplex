@@ -23,7 +23,7 @@ fn main() {
 fn run() -> color_eyre::eyre::Result<()> {
     color_eyre::install()?;
 
-    let image_path = concat!(env!("CARGO_MANIFEST_DIR"), "/image.png");
+    let image_path = "./image.png";
     let sidebar_source = match image::open(image_path) {
         Ok(image) => Some(image),
         Err(err) => {
