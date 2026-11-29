@@ -1,21 +1,25 @@
-# HiAgent
+# Ryplex
+Rust And Python Complex Agent.
 
-An LLM-based agent system with tool calling, skill routing, and streaming responses.
+![image](./tui/image-256x455.png)
 
-## Quick Start
+## Screenshots
+
+![](./Screenshots.png)
+
+
+## Start
 
 ### 1. Install Dependencies
 
 ```bash
-cd HiAgent
+cd Ryplex
 python -m venv .venv
 source .venv/bin/activate
 pip install fastapi uvicorn openai pyyaml requests
 ```
 
 ### 2. Configuration
-
-Copy the example config and fill in your API keys:
 
 ```bash
 cp config/config.json.example config/config.json
@@ -33,11 +37,19 @@ The service will start at `http://127.0.0.1:8000`.
 ### 4. Terminal Client
 
 ```bash
-cd Agent_cli
+cd tui
 cargo run
 ```
 
-Press `Enter` to send messages, `Ctrl+Q` to exit.
+## MCP
+
+1. shell
+2. web search
+
+## Support Agent Config
+
+1. pi
+2. codex
 
 ## Tech Stack
 
