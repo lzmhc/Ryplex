@@ -14,6 +14,7 @@ pub struct App {
     pub chat_height: u16,
     pub bottom_line: u16,
     pub bottom_style: Style,
+    pub scroll_bottom_pending: bool,
 
     pub scrollbar: ScrollbarState,
 
@@ -39,6 +40,7 @@ impl App {
             chat_height: 0,
             bottom_line: 65535,
             bottom_style: Style::default().fg(Color::DarkGray),
+            scroll_bottom_pending: false,
             scrollbar: ScrollbarState::default(),
             status: None,
             show_reasoning: true,

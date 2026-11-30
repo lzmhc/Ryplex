@@ -19,7 +19,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
     let layout = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
-            Constraint::Length(15),
+            Constraint::Length(20),
             Constraint::Fill(1)
         ]).split(frame.area());
 
@@ -61,7 +61,7 @@ fn draw_left(
             Constraint::Length(2),
             Constraint::Length(2),
             Constraint::Fill(1),
-            Constraint::Length(10)
+            Constraint::Length(12)
         ]).split(area);
     let os = if let Some(status) = &app.status {
         format!("{}", status.name)
@@ -131,19 +131,19 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
     for block in &app.blocks {
         match block {
             AgentEvent::User{content} => {
-                text.lines.push(Line::from(vec![
-                    Span::styled("➣  ", Style::default().fg(Color::White)),
-                    Span::styled(content, Style::default().fg(Color::White))
-                ]));
+                text.lines.push(Line::default());
+                text.lines.push(
+                    Line::from(Span::styled(format!("➪ {content}"), Style::default().fg(Color::White)))
+                );
+                text.lines.push(Line::default());
                 delta = true;
                 true
             }
 
             AgentEvent::Content{ content } => {
-                text.lines.push(Line::from(vec![
-                    Span::styled("➤  ", Style::default().fg(Color::Cyan)),
-                    Span::styled(content, Style::default().fg(Color::Cyan))
-                ]));
+                text.lines.push(Line::from(
+                    Span::styled(format!("➢ {content}"), Style::default().fg(Color::Cyan))
+                ));
                 true
             }
 
@@ -151,7 +151,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 if delta{
                     text.lines.push(Line::default());
                     text.push_span(Span::from(
-                        Span::styled("➤  ", Style::default().fg(Color::Cyan))
+                        Span::styled("➢ ", Style::default().fg(Color::Cyan))
                     ));
                     delta = false;
                 }
@@ -179,8 +179,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
 
             AgentEvent::Error{content} => {
                 text.lines.push(Line::from(vec![
-                    Span::styled("Error: ", Style::default().fg(Color::Red)),
-                    Span::styled(content, Style::default().fg(Color::Red))
+                    Span::styled(format!("❌{content}"), Style::default().fg(Color::Red))
                 ]));
                 delta = true;
                 true
@@ -207,11 +206,18 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
     let chat = Paragraph::new(text).wrap(Wrap { trim: false });
     app.chat_height = layout[0].height;
     app.max_scroll = chat.line_count(layout[0].width) as u16;
-    app.scroll = app.scroll.min(app.max_scroll.saturating_sub(app.chat_height));
+    let max_offset = app.max_scroll.saturating_sub(app.chat_height);
+    if app.scroll_bottom_pending {
+        app.scroll = max_offset;
+        app.scroll_bottom_pending = false;
+    }else{
+        app.scroll = app.scroll.min(max_offset);
+    }
     app.scrollbar = ScrollbarState::new(app.max_scroll.saturating_sub(app.chat_height).into())
         .position(usize::from(app.scroll));
-    frame.render_widget(chat.scroll((app.scroll, 0)), layout[0]);
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
+    
+    frame.render_widget(chat.scroll((app.scroll, 0)), layout[0]);
     frame.render_stateful_widget(scrollbar, layout[1], &mut app.scrollbar);
 }
 

@@ -74,6 +74,7 @@ fn run() -> color_eyre::eyre::Result<()> {
     let (tx, rx) = mpsc::channel::<AgentEvent>();
     loop {
         while let Ok(event) = rx.try_recv() {
+            app.scroll_bottom_pending = true;
             app.handle_agent_event(event);
         }
         terminal.draw(|f| {
@@ -164,12 +165,16 @@ fn run() -> color_eyre::eyre::Result<()> {
                                     continue;
                                 }
                                 app.blocks.push(AgentEvent::User { content: prompt.clone() });
+                                app.scroll_bottom_pending = true;
                                 let tx = tx.clone();
                                 std::thread::spawn(move || {
-                                    let rt = tokio::runtime::Runtime::new().unwrap();
+                                    let rt: tokio::runtime::Runtime = tokio::runtime::Runtime::new().unwrap();
                                     rt.block_on(async {
-                                        if let Err(e) = api::chat(prompt, session_id, tx).await {
-                                            eprintln!("{e}");
+                                        match api::chat(prompt, session_id, tx).await{
+                                            Ok(_) => {}
+                                            Err(e) => {
+                                                eprintln!("{e}");
+                                            }
                                         }
                                     });
                                 });
@@ -178,13 +183,18 @@ fn run() -> color_eyre::eyre::Result<()> {
                             KeyCode::Home if !app.show_session_popup => {
                                 app.scroll = 0;
                             }
-                            KeyCode::Up => {
+                            KeyCode::PageUp => {
                                 app.scroll = app.scroll.saturating_sub(1);
                             }
-
-                            KeyCode::Down => {
+                            KeyCode::PageDown => {
                                 app.scroll = app.scroll.saturating_add(1);
                             }
+                            // KeyCode::Up => {
+                            //     app.scroll = app.scroll.saturating_sub(1);
+                            // }
+                            // KeyCode::Down => {
+                            //     app.scroll = app.scroll.saturating_add(1);
+                            // }
                             KeyCode::Esc => {
                                 app.clear();
                             }
@@ -199,6 +209,12 @@ fn run() -> color_eyre::eyre::Result<()> {
                         }
                         MouseEventKind::Moved => {
                             ui::focus_buttom(&mut app, mouse.row);
+                        }
+                        MouseEventKind::ScrollUp => {
+                            app.scroll = app.scroll.saturating_sub(2);
+                        }
+                        MouseEventKind::ScrollDown => {
+                            app.scroll = app.scroll.saturating_add(2);
                         }
                         _ => {}
                     }

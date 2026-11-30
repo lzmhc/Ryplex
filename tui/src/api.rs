@@ -62,26 +62,26 @@ pub async fn chat(
         match data.role.as_str() {
             "content" => {
                 if let Some(content) = data.content {
-                    tx.send(AgentEvent::Content{ content: content });
+                    tx.send(AgentEvent::Content{ content: content })?;
                 }
             }
             "content_delta" => {
                 if let Some(content) = data.content {
-                    tx.send(AgentEvent::ContentDeltaEvent { content });
+                    tx.send(AgentEvent::ContentDeltaEvent { content })?;
                 }
             }
             "tool_call" => {
                 if let (Some(call_id), Some(name), Some(args)) = (data.call_id, data.name, data.args){
-                    tx.send(AgentEvent::ToolCallEvent{ call_id: call_id, name: name, args: args });
+                    tx.send(AgentEvent::ToolCallEvent{ call_id: call_id, name: name, args: args })?;
                 }
             },
             "tool_result" => {
                 if let (Some(call_id), Some(content)) = (data.call_id, data.content){
-                    tx.send(AgentEvent::ToolResultEvent { call_id: call_id, content: content });
+                    tx.send(AgentEvent::ToolResultEvent { call_id: call_id, content: content })?;
                 }
             }
             "stop" => {
-                tx.send(AgentEvent::Stop{});
+                tx.send(AgentEvent::Stop{})?;
             }
             "error" => {
                 if let Some(content) = data.content {
