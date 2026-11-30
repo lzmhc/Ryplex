@@ -58,6 +58,8 @@ fn draw_left(
             Constraint::Length(2),
             Constraint::Length(1),
             Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Length(1),
             Constraint::Length(2),
             Constraint::Length(2),
             Constraint::Fill(1),
@@ -93,6 +95,10 @@ fn draw_left(
         Style::default()
         .fg(Color::LightGreen)
     ).block(Block::default().borders(Borders::BOTTOM));
+    let help_up = Paragraph::new("PageUp:↑")
+        .style(Style::default().fg(Color::DarkGray));
+    let help_down = Paragraph::new("PageDown:↓")
+        .style(Style::default().fg(Color::DarkGray));
     let help_l = Paragraph::new("Ctrl_L:Session")
         .style(Style::default().fg(Color::DarkGray));
     let help_c = Paragraph::new("Ctrl_C:Exit")
@@ -108,12 +114,14 @@ fn draw_left(
     frame.render_widget(left_os, rows[0]);
     frame.render_widget(left_model, rows[1]);
     frame.render_widget(left_reason, rows[2]);
-    frame.render_widget(help_l, rows[3]);
-    frame.render_widget(help_c, rows[4]);
-    frame.render_widget(help_end, rows[5]);
-    frame.render_widget(scroll_line, rows[6]);
+    frame.render_widget(help_up, rows[3]);
+    frame.render_widget(help_down, rows[4]);
+    frame.render_widget(help_l, rows[5]);
+    frame.render_widget(help_c, rows[6]);
+    frame.render_widget(help_end, rows[7]);
+    frame.render_widget(scroll_line, rows[8]);
     if let Some(image) = sidebar_image {
-        frame.render_stateful_widget(StatefulImage::new(), rows[8], image);
+        frame.render_stateful_widget(StatefulImage::new(), rows[10], image);
     }
 }
 

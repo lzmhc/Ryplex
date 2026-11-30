@@ -105,6 +105,9 @@ fn run() -> color_eyre::eyre::Result<()> {
                                     }
                                 }
                             }
+                            KeyCode::End if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                app.scroll = app.max_scroll
+                            }
                             KeyCode::Up if app.show_session_popup => {
                                 app.session_list_prev();
                             }
