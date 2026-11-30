@@ -50,6 +50,8 @@ fn run() -> color_eyre::eyre::Result<()> {
 
     let mut app = App::new();
 
+    let mut exit = false;
+
     {
         let rt = tokio::runtime::Runtime::new()?;
         match rt.block_on(api::fetch_status()) {
@@ -77,153 +79,161 @@ fn run() -> color_eyre::eyre::Result<()> {
             app.scroll_bottom_pending = true;
             app.handle_agent_event(event);
         }
+        // let draw_start = std::time::Instant::now();
         terminal.draw(|f| {
             ui::draw(f, &mut app, sidebar_image.as_mut());
         })?;
+        // let draw_time = draw_start.elapsed();
+        // eprintln!("draw: {:.2} ms", draw_time.as_secs_f64() * 1000.0);
         if ct_event::poll(Duration::from_millis(16))? {
-            let event_read = ct_event::read()?;
-            match event_read {
-                Event::Key(key) => {
-                    match key.code {
-                            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                                break;
-                            }
-                            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                                app.toggle_reasoning();
-                            }
-                            KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                                if !app.show_session_popup {
-                                    let rt = tokio::runtime::Runtime::new()?;
-                                    match rt.block_on(api::fetch_sessions()) {
-                                        Ok(sessions) => {
-                                            app.update_sessions(sessions);
-                                            app.toggle_session();
-                                        }
-                                        Err(e) => {
-                                            eprintln!("Failed to fetch sessions: {e}");
+            for _ in 0..10{
+                if !ct_event::poll(Duration::ZERO)? {
+                    break;
+                }
+                let event = ct_event::read()?;
+                match event {
+                    Event::Key(key) => {
+                        match key.code {
+                                KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                    exit = true;
+                                }
+                                KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                    if !app.show_session_popup {
+                                        let rt = tokio::runtime::Runtime::new()?;
+                                        match rt.block_on(api::fetch_sessions()) {
+                                            Ok(sessions) => {
+                                                app.update_sessions(sessions);
+                                                app.toggle_session();
+                                            }
+                                            Err(e) => {
+                                                eprintln!("Failed to fetch sessions: {e}");
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            KeyCode::End if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                                app.scroll = app.max_scroll
-                            }
-                            KeyCode::Up if app.show_session_popup => {
-                                app.session_list_prev();
-                            }
-                            KeyCode::Down if app.show_session_popup => {
-                                app.session_list_next();
-                            }
-                            KeyCode::Enter if app.show_session_popup => {
-                                let tx = tx.clone();
-                                if let Some(session_id) = app.select_current_session() {
-                                    if session_id.is_empty() {
-                                        let rt = tokio::runtime::Runtime::new().unwrap();
-                                        match rt.block_on(api::start_new_session()) {
-                                            Ok(session_id) => {
-                                                app.current_session_id = session_id;
-                                            }
-                                            Err(e) => {
-                                                eprintln!("Failed to fetch session_id: {e}");
-                                            }
-                                        }
-                                    }else {
-                                        let session_id_clone = session_id.clone();
-                                        std::thread::spawn(move || {
+                                KeyCode::End if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                    app.scroll = app.max_scroll
+                                }
+                                KeyCode::Up if app.show_session_popup => {
+                                    app.session_list_prev();
+                                }
+                                KeyCode::Down if app.show_session_popup => {
+                                    app.session_list_next();
+                                }
+                                KeyCode::Enter if app.show_session_popup => {
+                                    let tx = tx.clone();
+                                    if let Some(session_id) = app.select_current_session() {
+                                        if session_id.is_empty() {
                                             let rt = tokio::runtime::Runtime::new().unwrap();
-                                            rt.block_on(async {
-                                                match api::fetch_session_history(session_id_clone).await {
-                                                    Ok(history) => {
-                                                        for event in history {
-                                                            let _ = tx.send(event);
+                                            match rt.block_on(api::start_new_session()) {
+                                                Ok(session_id) => {
+                                                    app.current_session_id = session_id;
+                                                }
+                                                Err(e) => {
+                                                    eprintln!("Failed to fetch session_id: {e}");
+                                                }
+                                            }
+                                        }else {
+                                            let session_id_clone = session_id.clone();
+                                            std::thread::spawn(move || {
+                                                let rt = tokio::runtime::Runtime::new().unwrap();
+                                                rt.block_on(async {
+                                                    match api::fetch_session_history(session_id_clone).await {
+                                                        Ok(history) => {
+                                                            for event in history {
+                                                                let _ = tx.send(event);
+                                                            }
+                                                        }
+                                                        Err(e) => {
+                                                            eprintln!("Failed to fetch session history: {e}");
                                                         }
                                                     }
-                                                    Err(e) => {
-                                                        eprintln!("Failed to fetch session history: {e}");
-                                                    }
-                                                }
+                                                });
                                             });
-                                        });
+                                        }
                                     }
                                 }
-                            }
 
-                            KeyCode::Esc if app.show_session_popup => {
-                                app.close_session_popup();
-                            }
-
-                            KeyCode::Char(c) => {
-                                app.insert_char(c);
-                            }
-
-                            KeyCode::Backspace => {
-                                app.backspace();
-                            }
-
-                            KeyCode::Enter => {
-                                let prompt = app.input.clone();
-                                let session_id = app.current_session_id.clone();
-                                
-                                if prompt.trim().is_empty() {
-                                    continue;
+                                KeyCode::Esc if app.show_session_popup => {
+                                    app.close_session_popup();
                                 }
-                                app.blocks.push(AgentEvent::User { content: prompt.clone() });
-                                app.scroll_bottom_pending = true;
-                                let tx = tx.clone();
-                                std::thread::spawn(move || {
-                                    let rt: tokio::runtime::Runtime = tokio::runtime::Runtime::new().unwrap();
-                                    rt.block_on(async {
-                                        match api::chat(prompt, session_id, tx).await{
-                                            Ok(_) => {}
-                                            Err(e) => {
-                                                eprintln!("{e}");
+
+                                KeyCode::Char(c) => {
+                                    app.insert_char(c);
+                                }
+
+                                KeyCode::Backspace => {
+                                    app.backspace();
+                                }
+
+                                KeyCode::Enter => {
+                                    let prompt = app.input.clone();
+                                    let session_id = app.current_session_id.clone();
+                                    
+                                    if prompt.trim().is_empty() {
+                                        continue;
+                                    }
+                                    app.blocks.push(AgentEvent::User { content: prompt.clone() });
+                                    app.scroll_bottom_pending = true;
+                                    let tx = tx.clone();
+                                    std::thread::spawn(move || {
+                                        let rt: tokio::runtime::Runtime = tokio::runtime::Runtime::new().unwrap();
+                                        rt.block_on(async {
+                                            match api::chat(prompt, session_id, tx).await{
+                                                Ok(_) => {}
+                                                Err(e) => {
+                                                    eprintln!("{e}");
+                                                }
                                             }
-                                        }
+                                        });
                                     });
-                                });
-                                app.clear();
+                                    app.clear();
+                                }
+                                KeyCode::Home if !app.show_session_popup => {
+                                    app.scroll = 0;
+                                }
+                                KeyCode::PageUp => {
+                                    app.scroll = app.scroll.saturating_sub(1);
+                                }
+                                KeyCode::PageDown => {
+                                    app.scroll = app.scroll.saturating_add(1);
+                                }
+                                // KeyCode::Up => {
+                                //     app.scroll = app.scroll.saturating_sub(1);
+                                // }
+                                // KeyCode::Down => {
+                                //     app.scroll = app.scroll.saturating_add(1);
+                                // }
+                                KeyCode::Esc => {
+                                    app.clear();
+                                }
+
+                                _ => {}
+                        }
+                    }
+                    Event::Mouse(mouse) => {
+                        match mouse.kind{
+                            MouseEventKind::Down(_) => {
+                                ui::follow_buttom(&mut app, mouse.row, mouse.column);
                             }
-                            KeyCode::Home if !app.show_session_popup => {
-                                app.scroll = 0;
+                            MouseEventKind::Moved => {
+                                ui::focus_buttom(&mut app, mouse.row, mouse.column);
                             }
-                            KeyCode::PageUp => {
+                            MouseEventKind::ScrollUp => {
                                 app.scroll = app.scroll.saturating_sub(1);
                             }
-                            KeyCode::PageDown => {
+                            MouseEventKind::ScrollDown => {
                                 app.scroll = app.scroll.saturating_add(1);
                             }
-                            // KeyCode::Up => {
-                            //     app.scroll = app.scroll.saturating_sub(1);
-                            // }
-                            // KeyCode::Down => {
-                            //     app.scroll = app.scroll.saturating_add(1);
-                            // }
-                            KeyCode::Esc => {
-                                app.clear();
-                            }
-
                             _ => {}
+                        }
                     }
+                    _ => {}
                 }
-                Event::Mouse(mouse) => {
-                    match mouse.kind{
-                        MouseEventKind::Down(_) => {
-                            ui::follow_buttom(&mut app, mouse.row);
-                        }
-                        MouseEventKind::Moved => {
-                            ui::focus_buttom(&mut app, mouse.row);
-                        }
-                        MouseEventKind::ScrollUp => {
-                            app.scroll = app.scroll.saturating_sub(2);
-                        }
-                        MouseEventKind::ScrollDown => {
-                            app.scroll = app.scroll.saturating_add(2);
-                        }
-                        _ => {}
-                    }
-                }
-                _ => {}
             }
+        }
+        if exit{
+            break;
         }
     }
 

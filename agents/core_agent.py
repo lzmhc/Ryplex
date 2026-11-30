@@ -37,10 +37,8 @@ tools = [
     {
         "type": "function",
         "function": {
-            "name": "execute_pty",
-            "description": (
-                "Execute a shell command or a multiline shell scriptin a PTY."
-            ),
+            "name": "execute_bash",
+            "description": "Execute a shell command or a multiline shell scriptin a PTY.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -50,6 +48,23 @@ tools = [
                     }
                 },
                 "required": ["command"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "execute_jbang",
+            "description": "Execute a Java file at the specified path",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The path of the Java file. "
+                    }
+                },
+                "required": ["path"]
             }
         }
     }
@@ -124,8 +139,11 @@ class CoreAgent:
                                 yield ToolResultEvent(call_id, res)
                                 # print(f"messages={messages}")
                             else:
-                                yield ErrorEvent(content=f"Tool Result is Null")
-                                return
+                                res = "Tool Result is Null"
+                                tool_result = FunctionCallOutput(call_id, res)
+                                messages.append(tool_result.to_dict())
+                                yield tool_result
+                                yield ToolResultEvent(call_id, res)
                         except Exception as e:
                             yield ErrorEvent(content=f"CallTool Erroe：{e}")
                             return

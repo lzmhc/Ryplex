@@ -20,8 +20,6 @@ pub struct App {
 
     pub status: Option<AppStatus>,
 
-    pub show_reasoning: bool,
-
     pub show_session_popup: bool,                                              
     
     pub sessions: Vec<SessionInfo>,                                            
@@ -43,15 +41,10 @@ impl App {
             scroll_bottom_pending: false,
             scrollbar: ScrollbarState::default(),
             status: None,
-            show_reasoning: true,
             show_session_popup: false,
             sessions: Vec::new(),
             session_list_state: ListState::default(),
         }
-    }
-
-    pub fn toggle_reasoning(&mut self) {
-        self.show_reasoning = !self.show_reasoning;
     }
 
     pub fn insert_char(&mut self, c: char) {

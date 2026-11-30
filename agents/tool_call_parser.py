@@ -11,7 +11,7 @@ class ToolCallParser:
 
     def process_stream(self, stream: Generator):
         for event in stream:
-            # print(event)
+            print(event)
             if event.type == "response.output_text.delta":
                 yield ContentDeltaEvent(event.delta)
             elif event.type == "response.output_text.done":

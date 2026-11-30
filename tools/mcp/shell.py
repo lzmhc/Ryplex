@@ -1,0 +1,39 @@
+import os
+import pty
+import select
+import subprocess
+import termios
+
+class ShellSession:
+    def __init__(self):
+        self.master, slave = pty.openpty()
+        env = os.environ.copy()
+        env["TERM"] = "dumb"
+        env["PS1"] = ""
+        env["PROMPT_COMMAND"] = ""
+        attr = termios.tcgetattr(slave)
+        attr[1] &= ~termios.ONLCR
+        attr[3] &= ~termios.ECHO
+        termios.tcsetattr(slave, termios.TCSANOW, attr)
+        self.proc = subprocess.Popen(
+            ["/bin/bash", "--norc", "+m"],
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            close_fds=True,
+            preexec_fn=os.setsid,
+            env=env,
+        )
+        os.close(slave)
+    def execute(self, command: str):
+        send = (command + "\n").encode("utf-8")
+        os.write(self.master, send)
+        while True:
+            r, _, _ = select.select([self.master], [], [], 10)
+            if not r:
+                break
+            chunk = os.read(self.master, 1024 * 20)
+            print(chunk)
+            if not chunk:
+                break
+            yield chunk.decode("utf-8")

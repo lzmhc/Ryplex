@@ -95,15 +95,15 @@ fn draw_left(
         Style::default()
         .fg(Color::LightGreen)
     ).block(Block::default().borders(Borders::BOTTOM));
-    let help_up = Paragraph::new("PageUp:↑")
+    let help_up = Paragraph::new("↑:Page Up")
         .style(Style::default().fg(Color::DarkGray));
-    let help_down = Paragraph::new("PageDown:↓")
+    let help_down = Paragraph::new("↓:Page Down")
         .style(Style::default().fg(Color::DarkGray));
-    let help_l = Paragraph::new("Ctrl_L:Session")
+    let help_l = Paragraph::new("Session:Ctrl_l")
         .style(Style::default().fg(Color::DarkGray));
-    let help_c = Paragraph::new("Ctrl_C:Exit")
+    let help_c = Paragraph::new("Exit:Ctrl_c")
         .style(Style::default().fg(Color::DarkGray));
-    let help_end  = Paragraph::new("Ctrl_end:Latest")
+    let help_end  = Paragraph::new("Latest:Ctrl_end")
         .style(Style::default().fg(Color::DarkGray))
         .block(Block::default().borders(Borders::BOTTOM));
     let max_scroll = app.max_scroll;
@@ -149,23 +149,24 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             }
 
             AgentEvent::Content{ content } => {
-                text.lines.push(Line::from(
-                    Span::styled(format!("➢ {content}"), Style::default().fg(Color::Cyan))
-                ));
+                for c in content.split("\n"){
+                    text.lines.push(Line::from(
+                        Span::styled(format!("{c}"), Style::default().fg(Color::Cyan))
+                    ));
+                }
                 true
             }
 
             AgentEvent::ContentDeltaEvent{ content } => {
                 if delta{
                     text.lines.push(Line::default());
-                    text.push_span(Span::from(
-                        Span::styled("➢ ", Style::default().fg(Color::Cyan))
-                    ));
                     delta = false;
                 }
-                text.push_span(Span::from(
-                    Span::styled(content, Style::default().fg(Color::Cyan))
-                ));
+                
+                text.push_span(Span::from(Span::styled(format!("{content}"),Style::default().fg(Color::Cyan))));
+                if content.ends_with("\n"){
+                    text.lines.push(Line::default());
+                }
                 true
             }
 
@@ -290,14 +291,14 @@ fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
     frame.render_stateful_widget(list, popup_area, &mut app.session_list_state);
 }
 
-pub fn follow_buttom(app: &mut App, row: u16){
-    if app.bottom_line == row{
+pub fn follow_buttom(app: &mut App, row: u16, column: u16){
+    if app.bottom_line == row && column > 20{
         app.scroll = app.max_scroll;
     }
 }
 
-pub fn focus_buttom(app: &mut App, row: u16){
-    if app.bottom_line == row{
+pub fn focus_buttom(app: &mut App, row: u16, column: u16){
+    if app.bottom_line == row && column > 20{
         app.bottom_style = Style::default()
             .fg(Color::White);
     }else {
