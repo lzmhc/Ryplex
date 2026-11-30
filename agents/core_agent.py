@@ -101,6 +101,7 @@ class CoreAgent:
                 stream = self.adapter.stream_invoke(messages=messages, tools=tools)
                 for event in self.parser.process_stream(stream):
                     if type(event) == ContentDeltaEvent:
+                        print(repr(event.content))
                         yield event
                     elif type(event) == AssistantMessage:
                         messages.append(event.to_dict())

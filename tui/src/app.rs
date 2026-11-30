@@ -11,6 +11,7 @@ pub struct App {
 
     pub max_scroll: u16,
     pub scroll: u16,
+    pub chat_height: u16,
     pub bottom_line: u16,
     pub bottom_style: Style,
 
@@ -35,6 +36,7 @@ impl App {
             blocks: Vec::new(),
             max_scroll: 0,
             scroll: 0,
+            chat_height: 0,
             bottom_line: 65535,
             bottom_style: Style::default().fg(Color::DarkGray),
             scrollbar: ScrollbarState::default(),

@@ -57,6 +57,7 @@ fn draw_left(
             Constraint::Length(1),
             Constraint::Length(2),
             Constraint::Length(1),
+            Constraint::Length(1),
             Constraint::Length(2),
             Constraint::Length(2),
             Constraint::Fill(1),
@@ -92,14 +93,16 @@ fn draw_left(
         Style::default()
         .fg(Color::LightGreen)
     ).block(Block::default().borders(Borders::BOTTOM));
-    let help_l = Paragraph::new("Ctrl_L:Sessions")
+    let help_l = Paragraph::new("Ctrl_L:Session")
         .style(Style::default().fg(Color::DarkGray));
     let help_c = Paragraph::new("Ctrl_C:Exit")
+        .style(Style::default().fg(Color::DarkGray));
+    let help_end  = Paragraph::new("Ctrl_end:Latest")
         .style(Style::default().fg(Color::DarkGray))
         .block(Block::default().borders(Borders::BOTTOM));
     let max_scroll = app.max_scroll;
     let scroll = app.scroll;
-    let scroll_line = Paragraph::new(format!("m:{max_scroll} c:{scroll}"))
+    let scroll_line = Paragraph::new(format!("总:{max_scroll} 行:{scroll}"))
         .style(Style::default().fg(Color::LightMagenta))
         .block(Block::bordered().borders(Borders::BOTTOM));
     frame.render_widget(left_os, rows[0]);
@@ -107,9 +110,10 @@ fn draw_left(
     frame.render_widget(left_reason, rows[2]);
     frame.render_widget(help_l, rows[3]);
     frame.render_widget(help_c, rows[4]);
-    frame.render_widget(scroll_line, rows[5]);
+    frame.render_widget(help_end, rows[5]);
+    frame.render_widget(scroll_line, rows[6]);
     if let Some(image) = sidebar_image {
-        frame.render_stateful_widget(StatefulImage::new(), rows[7], image);
+        frame.render_stateful_widget(StatefulImage::new(), rows[8], image);
     }
 }
 
@@ -128,7 +132,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
         match block {
             AgentEvent::User{content} => {
                 text.lines.push(Line::from(vec![
-                    Span::styled("▸ ", Style::default().fg(Color::White)),
+                    Span::styled("➣  ", Style::default().fg(Color::White)),
                     Span::styled(content, Style::default().fg(Color::White))
                 ]));
                 delta = true;
@@ -137,7 +141,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
 
             AgentEvent::Content{ content } => {
                 text.lines.push(Line::from(vec![
-                    Span::styled("▹ ", Style::default().fg(Color::Cyan)),
+                    Span::styled("➤  ", Style::default().fg(Color::Cyan)),
                     Span::styled(content, Style::default().fg(Color::Cyan))
                 ]));
                 true
@@ -147,7 +151,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 if delta{
                     text.lines.push(Line::default());
                     text.push_span(Span::from(
-                        Span::styled("▹ ", Style::default().fg(Color::Cyan))
+                        Span::styled("➤  ", Style::default().fg(Color::Cyan))
                     ));
                     delta = false;
                 }
@@ -201,14 +205,13 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
         };
     }
     let chat = Paragraph::new(text).wrap(Wrap { trim: false });
-    let scroll_height = layout[0].height;
+    app.chat_height = layout[0].height;
     app.max_scroll = chat.line_count(layout[0].width) as u16;
-    app.scroll = app.scroll.min(app.max_scroll.saturating_sub(scroll_height));
-    app.scrollbar = ScrollbarState::new(app.max_scroll.saturating_sub(scroll_height).into())
+    app.scroll = app.scroll.min(app.max_scroll.saturating_sub(app.chat_height));
+    app.scrollbar = ScrollbarState::new(app.max_scroll.saturating_sub(app.chat_height).into())
         .position(usize::from(app.scroll));
     frame.render_widget(chat.scroll((app.scroll, 0)), layout[0]);
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
-    // follow_buttom(layout[0], app);
     frame.render_stateful_widget(scrollbar, layout[1], &mut app.scrollbar);
 }
 
@@ -220,7 +223,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
             Constraint::Fill(1)
         ]).split(area);
     
-    let bottom = Paragraph::new("bottom")
+    let bottom = Paragraph::new("▾ Jump to latest message")
             .style(app.bottom_style)
             .alignment(Alignment::Center);
 
@@ -238,7 +241,9 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
     //     .map(|c| c.width().unwrap_or(0) as u16)
     //     .sum::<u16>();
     // let cursor_y = inner_area.y;
-    frame.render_widget(bottom, layout[0]);
+    if app.scroll < app.max_scroll.saturating_sub(app.chat_height){
+        frame.render_widget(bottom, layout[0]);
+    }
     frame.render_widget(input, layout[1]);
     // frame.set_cursor_position((cursor_x, cursor_y));
 }
