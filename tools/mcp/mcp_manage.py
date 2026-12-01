@@ -1,3 +1,5 @@
+import asyncio
+
 from pydantic import Field
 from fastmcp import FastMCP
 
@@ -28,8 +30,8 @@ def execute_jbang(path: str = Field(description = "Full path of the Java file to
 
 
 @mcp.tool(
-    name="search",
-    title="search",
+    name="brave_search",
+    title="brave_search",
     description="联网搜索互联网最新信息",
     meta={"version": "1.0", "author": "lzmhc"}
 )
@@ -55,3 +57,6 @@ class McpManage():
         except Exception as e:
             return e
 mcp_manage = McpManage()
+
+if __name__ == "__main__":
+    print(asyncio.run(mcp_manage.call(name="brave_search", args={"count":5,"query":"Pi coding agent badlogic pi.dev GitHub pi-mono pi-coding-agent npm"} )))

@@ -111,12 +111,10 @@ class CoreAgent:
         #     self.messages.insert(0, SystemMessage(prompt).to_dict())
         try:
             while True:
-            # for i in range(0, 10):
                 # stream = self.adapter.stream_invoke(messages=self.messages, tools=tools)
                 stream = self.adapter.stream_invoke(messages=messages, tools=tools)
                 for event in self.parser.process_stream(stream):
                     if type(event) == ContentDeltaEvent:
-                        print(repr(event.content))
                         yield event
                     elif type(event) == AssistantMessage:
                         messages.append(event.to_dict())
@@ -130,14 +128,13 @@ class CoreAgent:
                         yield ToolCallEvent(call_id, name, arguments)
                         try:
                             args = json.loads(arguments) if arguments else {}
-                            tool_ret = getattr(asyncio.run(mcp_manage.call(name, args)), "content")
+                            tool_ret = getattr(asyncio.run(mcp_manage.call(name, args)), "content", None)
                             if tool_ret is not None and len(tool_ret) > 0:
                                 res = getattr(tool_ret[0], tool_ret[0].type)
                                 tool_result = FunctionCallOutput(call_id, res)
                                 messages.append(tool_result.to_dict())
                                 yield tool_result
                                 yield ToolResultEvent(call_id, res)
-                                # print(f"messages={messages}")
                             else:
                                 res = "Tool Result is Null"
                                 tool_result = FunctionCallOutput(call_id, res)
@@ -145,7 +142,10 @@ class CoreAgent:
                                 yield tool_result
                                 yield ToolResultEvent(call_id, res)
                         except Exception as e:
-                            yield ErrorEvent(content=f"CallTool Erroe：{e}")
+                            res = f"CallTool Erroe：{e}"
+                            tool_result = FunctionCallOutput(call_id, res)
+                            yield tool_result
+                            yield ToolResultEvent(call_id, res)
                             return
                     elif type(event) == TokenEvent:
                         yield event

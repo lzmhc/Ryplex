@@ -77,6 +77,10 @@ fn run() -> color_eyre::eyre::Result<()> {
     loop {
         while let Ok(event) = rx.try_recv() {
             app.scroll_bottom_pending = true;
+            if let AgentEvent::User { content } = &event {
+                app.user_input.push(content.clone());
+            }
+            app.cur_user_input = (app.user_input.len() as u8).saturating_add(1);
             app.handle_agent_event(event);
         }
         // let draw_start = std::time::Instant::now();
@@ -85,8 +89,8 @@ fn run() -> color_eyre::eyre::Result<()> {
         })?;
         // let draw_time = draw_start.elapsed();
         // eprintln!("draw: {:.2} ms", draw_time.as_secs_f64() * 1000.0);
-        if ct_event::poll(Duration::from_millis(16))? {
-            for _ in 0..10{
+        if ct_event::poll(Duration::from_millis(60))? {
+            for _ in 0..12{
                 if !ct_event::poll(Duration::ZERO)? {
                     break;
                 }
@@ -135,6 +139,7 @@ fn run() -> color_eyre::eyre::Result<()> {
                                             }
                                         }else {
                                             let session_id_clone = session_id.clone();
+                                            app.user_input.clear();
                                             std::thread::spawn(move || {
                                                 let rt = tokio::runtime::Runtime::new().unwrap();
                                                 rt.block_on(async {
@@ -169,10 +174,10 @@ fn run() -> color_eyre::eyre::Result<()> {
                                 KeyCode::Enter => {
                                     let prompt = app.input.clone();
                                     let session_id = app.current_session_id.clone();
-                                    
                                     if prompt.trim().is_empty() {
                                         continue;
                                     }
+                                    app.user_input.push(prompt.clone());
                                     app.blocks.push(AgentEvent::User { content: prompt.clone() });
                                     app.scroll_bottom_pending = true;
                                     let tx = tx.clone();
@@ -193,17 +198,25 @@ fn run() -> color_eyre::eyre::Result<()> {
                                     app.scroll = 0;
                                 }
                                 KeyCode::PageUp => {
-                                    app.scroll = app.scroll.saturating_sub(1);
+                                    app.scroll = app.scroll.saturating_sub(app.chat_height-2);
                                 }
                                 KeyCode::PageDown => {
-                                    app.scroll = app.scroll.saturating_add(1);
+                                    app.scroll = app.scroll.saturating_add(app.chat_height-2);
                                 }
-                                // KeyCode::Up => {
-                                //     app.scroll = app.scroll.saturating_sub(1);
-                                // }
-                                // KeyCode::Down => {
-                                //     app.scroll = app.scroll.saturating_add(1);
-                                // }
+                                KeyCode::Up => {
+                                    app.cur_user_input = app.cur_user_input.saturating_sub(1);
+                                    match app.user_input.get(app.cur_user_input as usize){
+                                        Some(input) => app.input = input.to_string(),
+                                        None => {}
+                                    }
+                                }
+                                KeyCode::Down => {
+                                    app.cur_user_input = app.cur_user_input.saturating_add(1).min(app.user_input.len().saturating_add(1) as u8);
+                                    match app.user_input.get(app.cur_user_input as usize){
+                                        Some(input) => app.input = input.to_string(),
+                                        None => app.input = "".to_string()
+                                    }
+                                }
                                 KeyCode::Esc => {
                                     app.clear();
                                 }

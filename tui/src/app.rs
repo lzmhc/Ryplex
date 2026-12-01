@@ -1,3 +1,5 @@
+use std::ptr::null;
+
 use ratatui::{style::{Color, Style}, widgets::{ListState, ScrollbarState}};
 
 use crate::{api::{AppStatus, SessionInfo}, event::{AgentEvent}};
@@ -6,6 +8,8 @@ pub struct App {
     pub current_session_id: String,
 
     pub input: String,
+    pub cur_user_input: u8,
+    pub user_input: Vec<String>,
 
     pub blocks: Vec<AgentEvent>,
 
@@ -32,6 +36,8 @@ impl App {
         Self {
             current_session_id: String::new(),
             input: String::new(),
+            cur_user_input: 0,
+            user_input: Vec::new(),
             blocks: Vec::new(),
             max_scroll: 0,
             scroll: 0,
