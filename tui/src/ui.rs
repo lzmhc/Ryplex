@@ -13,6 +13,7 @@ use ratatui::{
     text::{Line, Span, Text},
     widgets::{Block, Borders, Paragraph, Scrollbar, ScrollbarOrientation},
 };
+use unicode_width::{UnicodeWidthStr};
 
 pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut StatefulProtocol>) {
 
@@ -28,7 +29,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Fill(1),
-            Constraint::Length(4)
+            Constraint::Max(7)
         ]).split(layout[1]);
 
     draw_left(frame, left_area, app, sidebar_image);
@@ -244,23 +245,24 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
 
     let block = Block::default()
         .style(Style::default()
-            .bg(Color::Black)
+            .bg(Color::DarkGray)
             .fg(Color::Green)
         );
-    let input_text = app.input.as_str().to_string();
+    let input_text: String = app.input.clone().into_iter().collect();
     let input = Paragraph::new(input_text)
         .wrap(Wrap { trim: false })
         .block(block.clone());
-    // let inner_area = block.inner(area);
-    // let cursor_x = inner_area.x + app.input.chars()
-    //     .map(|c| c.width().unwrap_or(0) as u16)
-    //     .sum::<u16>();
-    // let cursor_y = inner_area.y;
+    let inner_area = block.inner(area);
+    let characters : String= app.input.clone()[0..app.character_index].into_iter().collect();
+    let w = inner_area.width; 
+    let x_size = characters.width() as u16;
+    let cursor_x = inner_area.x + x_size % w;
+    let cursor_y = inner_area.y + 1 + x_size / w;
     if app.scroll < app.max_scroll.saturating_sub(app.chat_height){
         frame.render_widget(bottom, layout[0]);
     }
     frame.render_widget(input, layout[1]);
-    // frame.set_cursor_position((cursor_x, cursor_y));
+    frame.set_cursor_position((cursor_x, cursor_y));
 }
 
 fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
@@ -281,28 +283,12 @@ fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
            .block(                                                                                                                                                   
                Block::default()                                                                                                                                     
                    .title(" Session List ")
-                   .bg(Color::DarkGray)
+                   .bg(Color::White)
                    .fg(Color::Cyan)
            )                                                                                                                                                         
-           .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD))                                                                       
+           .highlight_style(Style::default().bg(Color::Gray).add_modifier(Modifier::BOLD))                                                                       
            .highlight_symbol(" ▸ ")                                                                                                                                  
            .highlight_spacing(HighlightSpacing::Always);                                                                                                             
     frame.render_widget(Clear, popup_area);
     frame.render_stateful_widget(list, popup_area, &mut app.session_list_state);
-}
-
-pub fn follow_buttom(app: &mut App, row: u16, column: u16){
-    if app.bottom_line == row && column > 20{
-        app.scroll = app.max_scroll;
-    }
-}
-
-pub fn focus_buttom(app: &mut App, row: u16, column: u16){
-    if app.bottom_line == row && column > 20{
-        app.bottom_style = Style::default()
-            .fg(Color::White);
-    }else {
-        app.bottom_style = Style::default()
-            .fg(Color::DarkGray);
-    }
 }

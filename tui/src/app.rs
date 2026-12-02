@@ -1,5 +1,3 @@
-use std::ptr::null;
-
 use ratatui::{style::{Color, Style}, widgets::{ListState, ScrollbarState}};
 
 use crate::{api::{AppStatus, SessionInfo}, event::{AgentEvent}};
@@ -7,7 +5,8 @@ use crate::{api::{AppStatus, SessionInfo}, event::{AgentEvent}};
 pub struct App {
     pub current_session_id: String,
 
-    pub input: String,
+    pub input: Vec<char>,
+    pub character_index: usize,
     pub cur_user_input: u8,
     pub user_input: Vec<String>,
 
@@ -35,7 +34,8 @@ impl App {
     pub fn new() -> Self {
         Self {
             current_session_id: String::new(),
-            input: String::new(),
+            input: Vec::new(),
+            character_index: 0,
             cur_user_input: 0,
             user_input: Vec::new(),
             blocks: Vec::new(),
@@ -54,11 +54,16 @@ impl App {
     }
 
     pub fn insert_char(&mut self, c: char) {
-        self.input.push(c);
+        self.input.insert(self.character_index, c);
+        self.move_cursor_right();
     }
 
     pub fn backspace(&mut self) {
-        self.input.pop();
+        let is_not_cursor_leftmost = self.character_index > 0;
+        if is_not_cursor_leftmost {
+            self.input.remove(self.character_index-1);
+            self.move_cursor_left();
+        }
     }
 
     pub fn clear(&mut self) {
@@ -131,5 +136,40 @@ impl App {
         } else {
             self.session_list_state.select(None);
         }
+    }
+
+    pub fn follow_buttom(&mut self, row: u16, column: u16){
+        if self.bottom_line == row && column > 20{
+            self.scroll = self.max_scroll;
+        }
+    }
+
+    pub fn focus_buttom(&mut self, row: u16, column: u16){
+        if self.bottom_line == row && column > 20{
+            self.bottom_style = Style::default()
+                .fg(Color::White);
+        }else {
+            self.bottom_style = Style::default()
+                .fg(Color::DarkGray);
+        }
+    }
+
+    pub const fn reset_cursor(&mut self) {
+        self.character_index = 0;
+    }
+
+    pub fn move_cursor_left(&mut self){
+        self.character_index = self.character_index.saturating_sub(1).max(0);
+        let character_index =  self.character_index;
+        let len = self.input.len();
+        eprintln!("character_index={character_index} len={len}");
+    }
+
+    pub fn move_cursor_right(&mut self){
+        self.character_index = self.character_index.saturating_add(1).min(self.input.len());
+        let character_index =  self.character_index;
+        let len = self.input.len();
+        eprintln!("character_index={character_index} len={len}");
+
     }
 }

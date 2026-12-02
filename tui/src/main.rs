@@ -6,7 +6,7 @@ mod ui;
 use crate::{event::AgentEvent};
 use app::App;
 use crossterm::{
-    event::{self as ct_event, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyModifiers, MouseEventKind}, execute, terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    cursor, event::{self as ct_event, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyModifiers, MouseEventKind}, execute, terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
 use ratatui_image::picker::Picker;
@@ -38,7 +38,7 @@ fn run() -> color_eyre::eyre::Result<()> {
 
     execute!(stdout, EnterAlternateScreen)?;
     execute!(stdout, EnableMouseCapture)?;
-
+    execute!(stdout, cursor::SetCursorStyle::BlinkingBlock)?;
     let mut sidebar_image = sidebar_source.map(|image| {
         let picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
         picker.new_resize_protocol(image)
@@ -172,14 +172,15 @@ fn run() -> color_eyre::eyre::Result<()> {
                                 }
 
                                 KeyCode::Enter => {
-                                    let prompt = app.input.clone();
+                                    let prompt: String = app.input.clone().into_iter().collect();
                                     let session_id = app.current_session_id.clone();
-                                    if prompt.trim().is_empty() {
+                                    if prompt.is_empty() {
                                         continue;
                                     }
                                     app.user_input.push(prompt.clone());
                                     app.blocks.push(AgentEvent::User { content: prompt.clone() });
                                     app.scroll_bottom_pending = true;
+                                    app.reset_cursor();
                                     let tx = tx.clone();
                                     std::thread::spawn(move || {
                                         let rt: tokio::runtime::Runtime = tokio::runtime::Runtime::new().unwrap();
@@ -204,20 +205,29 @@ fn run() -> color_eyre::eyre::Result<()> {
                                     app.scroll = app.scroll.saturating_add(app.chat_height-2);
                                 }
                                 KeyCode::Up => {
+                                    app.reset_cursor();
                                     app.cur_user_input = app.cur_user_input.saturating_sub(1);
                                     match app.user_input.get(app.cur_user_input as usize){
-                                        Some(input) => app.input = input.to_string(),
+                                        Some(input) => app.input = input.chars().collect(),
                                         None => {}
                                     }
                                 }
                                 KeyCode::Down => {
+                                    app.reset_cursor();
                                     app.cur_user_input = app.cur_user_input.saturating_add(1).min(app.user_input.len().saturating_add(1) as u8);
                                     match app.user_input.get(app.cur_user_input as usize){
-                                        Some(input) => app.input = input.to_string(),
-                                        None => app.input = "".to_string()
+                                        Some(input) => app.input = input.chars().collect(),
+                                        None => app.input = Vec::new()
                                     }
                                 }
+                                KeyCode::Left => {
+                                    app.move_cursor_left();
+                                }
+                                KeyCode::Right => {
+                                    app.move_cursor_right();
+                                }
                                 KeyCode::Esc => {
+                                    app.reset_cursor();
                                     app.clear();
                                 }
 
@@ -227,10 +237,11 @@ fn run() -> color_eyre::eyre::Result<()> {
                     Event::Mouse(mouse) => {
                         match mouse.kind{
                             MouseEventKind::Down(_) => {
-                                ui::follow_buttom(&mut app, mouse.row, mouse.column);
+                                app.follow_buttom(mouse.row, mouse.column);
                             }
+                            MouseEventKind::Up(_) => {}
                             MouseEventKind::Moved => {
-                                ui::focus_buttom(&mut app, mouse.row, mouse.column);
+                                app.focus_buttom(mouse.row, mouse.column);
                             }
                             MouseEventKind::ScrollUp => {
                                 app.scroll = app.scroll.saturating_sub(1);
