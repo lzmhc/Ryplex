@@ -14,9 +14,9 @@ Rust And Python Complex Agent.
 
 ```bash
 cd Ryplex
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install fastapi uvicorn openai pyyaml requests
+pip3 install fastapi uvicorn openai pyyaml requests
 ```
 
 ### 2. Configuration

@@ -2,9 +2,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import List, Dict, Union
 
-from pygments.lexer import default
-
-
 class Input(ABC):
     @abstractmethod
     def to_dict(self) -> Dict[str, str]:
