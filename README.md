@@ -16,7 +16,7 @@ Rust And Python Complex Agent.
 cd Ryplex
 python3 -m venv .venv
 source .venv/bin/activate
-pip3 install fastapi uvicorn openai pyyaml requests
+pip3 install fastapi uvicorn openai pyyaml requests fastmcp
 ```
 
 ### 2. Configuration
