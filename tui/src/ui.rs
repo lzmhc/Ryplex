@@ -29,7 +29,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Fill(1),
-            Constraint::Max(7)
+            Constraint::Max(5)
         ]).split(layout[1]);
 
     draw_left(frame, left_area, app, sidebar_image);

@@ -160,16 +160,10 @@ impl App {
 
     pub fn move_cursor_left(&mut self){
         self.character_index = self.character_index.saturating_sub(1).max(0);
-        let character_index =  self.character_index;
-        let len = self.input.len();
-        eprintln!("character_index={character_index} len={len}");
     }
 
     pub fn move_cursor_right(&mut self){
         self.character_index = self.character_index.saturating_add(1).min(self.input.len());
-        let character_index =  self.character_index;
-        let len = self.input.len();
-        eprintln!("character_index={character_index} len={len}");
 
     }
 }
