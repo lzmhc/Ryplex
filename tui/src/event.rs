@@ -14,6 +14,10 @@ pub enum AgentEvent {
         name: String,
         args: String
     },
+    ToolDeltaEvent {
+        call_id: String,
+        content: String
+    },
     ToolResultEvent {
         call_id: String,
         content: String

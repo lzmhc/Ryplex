@@ -75,6 +75,11 @@ pub async fn chat(
                     tx.send(AgentEvent::ToolCallEvent{ call_id: call_id, name: name, args: args })?;
                 }
             },
+            "tool_delta" => {
+                if let (Some(call_id), Some(content)) = (data.call_id, data.content){
+                    tx.send(AgentEvent::ToolDeltaEvent { call_id, content })?;
+                }
+            },
             "tool_result" => {
                 if let (Some(call_id), Some(content)) = (data.call_id, data.content){
                     tx.send(AgentEvent::ToolResultEvent { call_id: call_id, content: content })?;

@@ -25,7 +25,7 @@ class ShellSession:
             env=env,
         )
         os.close(slave)
-    def execute(self, command: str):
+    async def execute(self, command: str):
         send = (command + "\n").encode("utf-8")
         os.write(self.master, send)
         while True:
@@ -33,7 +33,6 @@ class ShellSession:
             if not r:
                 break
             chunk = os.read(self.master, 1024 * 20)
-            print(chunk)
             if not chunk:
                 break
             yield chunk.decode("utf-8")

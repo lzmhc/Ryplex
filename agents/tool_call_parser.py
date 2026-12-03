@@ -1,4 +1,4 @@
-from typing import Generator
+from typing import Generator, Dict
 from memory.message import TokenEvent, StopEvent, \
     AssistantMessage, TextOutput, FunctionCall, ContentEvent, ContentDeltaEvent
 
@@ -8,10 +8,9 @@ class ToolCallParser:
         self.call_id = None
         self.name = None
         self.args = None
-
     def process_stream(self, stream: Generator):
         for event in stream:
-            # print(event)
+            print(event)
             if event.type == "response.output_text.delta":
                 yield ContentDeltaEvent(event.delta)
             elif event.type == "response.output_text.done":
@@ -23,30 +22,29 @@ class ToolCallParser:
                     self.call_id = item.call_id
             elif event.type == "response.function_call_arguments.done":
                 self.args = event.arguments
+            elif event.type == "response.output_item.done":
+                item = event.item
+                if item.type == "web_search_call":
+                    self.call_id = item.id
+                    self.name = item.type
+                    action = item.action
+                    if action is not None:
+                        if action.type == "open_page":
+                            self.args = action.url
+                        if action.type == "search":
+                            self.args = action.query
+                        if action.type == "find_in_page":
+                            self.args = action.url
             elif event.type == "response.completed":
                 usage = event.response.usage
                 yield TokenEvent(usage.input_tokens, usage.output_tokens, usage.total_tokens)
                 output = event.response.output
-                if getattr(output[0], "phase", None) is not None and output[0].phase == "final_answer":
-                    print("stop")
-                    yield StopEvent()
+                for item in output:
+                    if getattr(item, "phase", None) is not None and item.phase == "final_answer":
+                        print("stop")
+                        yield StopEvent()
             if self.call_id is not None and self.name is not None and self.args is not None:
                 yield FunctionCall(self.call_id, self.name, self.args)
                 self.call_id = None
                 self.name = None
                 self.args = None
-            # elif type(event) == ResponseOutputItemDoneEvent:
-            #     item = event.item
-            #     if type(item) == ResponseFunctionWebSearch:
-            #         action = item.action
-            #         if action.type == "find_in_page":
-            #             yield ToolCallEvent(item.id, item.action.type, str(item.action.url)).to_dict()
-            #         elif action.type == "search":
-            #             yield ToolCallEvent(item.id, item.action.type, str(item.action.query)).to_dict()
-            #     elif type(item) == ResponseFunctionToolCall:
-            #         arguments = item.arguments
-            #         yield ToolCallEvent(item.id, item.name, str(arguments)).to_dict()
-            #     elif type(item) == ResponseOutputMessage:
-            #         if item.phase == "final_answer":
-            #             print("stop")
-            #             yield StopEvent().to_dict()

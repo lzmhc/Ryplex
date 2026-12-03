@@ -1,11 +1,11 @@
 import asyncio
+import json
 
 from pydantic import Field
 from fastmcp import FastMCP
 
 from tools.mcp.jbang import Jbang
 from tools.mcp.shell import ShellSession
-from tools.mcp.brave_search import brave_search
 mcp = FastMCP("Hi MCP Server")
 
 shell_session = ShellSession()
@@ -15,8 +15,9 @@ shell_session = ShellSession()
     description="Execute a shell command or a multiline shell scriptin a PTY.",
     meta={"version": "1.0", "author": "lzmhc"}
 )
-def execute_bash(command: str = Field(description = "The shell command or multiline script to execute.")):
-    return shell_session.execute(command)
+async def execute_bash(command: str = Field(description = "The shell command or multiline script to execute.")):
+    async for r in  shell_session.execute(command):
+        yield r
 
 JBANG = Jbang()
 @mcp.tool(
@@ -28,18 +29,6 @@ JBANG = Jbang()
 def execute_jbang(path: str = Field(description = "Full path of the Java file to execute.")):
     return JBANG.run(path)
 
-
-@mcp.tool(
-    name="brave_search",
-    title="brave_search",
-    description="联网搜索互联网最新信息",
-    meta={"version": "1.0", "author": "lzmhc"}
-)
-def search(
-        query: str = Field(description="搜索关键词"),
-        count: int = Field(default=5, description="返回结果数量，默认5")):
-    return brave_search(query, count)
-
 class McpManage():
     def __init__(self):
         self.mcp = mcp
@@ -50,6 +39,10 @@ class McpManage():
             return tool_dicts
         except Exception as e:
             return []
+    async def call_stream(self, name, args):
+        if name == "execute_bash":
+            async for res in execute_bash(args["command"]):
+                yield res
     async def call(self, name, args):
         try:
             result = await mcp.call_tool(name, args)
@@ -59,4 +52,11 @@ class McpManage():
 mcp_manage = McpManage()
 
 if __name__ == "__main__":
+    args = json.loads(r'{"count":5,"query":"Pi coding agent badlogic pi.dev GitHub pi-mono pi-coding-agent npm"}')
+    print(str(args))
+
+    #
+    # command: Dict = json.loads(r'{"command":"echo shell-ready\npgrep -af \"/usr/lib/python3/dist-packages/rabbitvcs/services/[c]heckerservice.py\" || echo no-match"}')
+    # print(list(command.values())[0])
+
     print(asyncio.run(mcp_manage.call(name="brave_search", args={"count":5,"query":"Pi coding agent badlogic pi.dev GitHub pi-mono pi-coding-agent npm"} )))

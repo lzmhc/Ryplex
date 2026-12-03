@@ -9,7 +9,7 @@ from agents.core_agent import CoreAgent
 from config.global_config import GlobalConfig
 from memory.message import UserMessage, AssistantMessage, SystemMessage, TextInput, TextOutput, StopEvent, \
     ToolResultEvent, ContentEvent, ToolCallEvent, ErrorEvent, TokenEvent, Event, UserEvent, ContentDeltaEvent, \
-    FunctionCall, FunctionCallOutput
+    FunctionCall, FunctionCallOutput, ToolDeltaEvent
 from memory.session_manager import SessionManager
 from tools.mcp.mcp_manage import McpManage
 
@@ -47,9 +47,9 @@ async def chat(request: Request):
     agent = CoreAgent(
         config
     )
-    def event_stream(current_id, messages):
+    async def event_stream(current_id, messages):
         parent_id = current_id
-        for event in agent.run(messages):
+        async for event in agent.run(messages):
             if type(event) in (SystemMessage, UserMessage, AssistantMessage):
                 current_id = str(time.time())
                 session_manager.append_jsonl_message(session_id, current_id, "message", parent_id, event.to_dict())
@@ -58,7 +58,7 @@ async def chat(request: Request):
                 current_id = str(time.time())
                 session_manager.append_jsonl_message(session_id, current_id, "message", parent_id, event.to_dict())
                 parent_id = current_id
-            elif type(event) in (ToolResultEvent, ContentEvent, ToolCallEvent, StopEvent, ErrorEvent, TokenEvent, ContentDeltaEvent):
+            elif type(event) in (ToolResultEvent, ContentEvent, ToolCallEvent, StopEvent, ErrorEvent, TokenEvent, ContentDeltaEvent, ToolDeltaEvent):
                 yield (
                     f"data: {json.dumps(event.to_dict())}\n\n"
                 )

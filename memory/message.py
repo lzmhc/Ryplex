@@ -154,6 +154,18 @@ class ContentEvent(Event):
             "content": self.content
         }
 
+class ToolDeltaEvent(Event):
+    def __init__(self, call_id: str, content: str):
+        self.role = "tool_delta"
+        self.content = content
+        self.call_id = call_id
+    def to_dict(self) -> Dict[str, str]:
+        return {
+            "role": self.role,
+            "content": self.content,
+            "call_id": self.call_id
+        }
+
 class ToolResultEvent(Event):
     def __init__(self, call_id: str, content: str):
         self.role = "tool_result"

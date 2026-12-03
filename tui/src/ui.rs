@@ -25,12 +25,6 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
         ]).split(frame.area());
 
     let left_area = layout[0];
-    // let center_area = Layout::default()
-    //     .direction(Direction::Vertical)
-    //     .constraints([
-    //         Constraint::Fill(1),
-    //         Constraint::Max(5)
-    //     ]).split(layout[1]);
     let center_area = Layout::vertical([Constraint::Fill(1), Constraint::Length(app.input_line_count)])
             .flex(ratatui::layout::Flex::Center)
             .split(layout[1]);
@@ -182,6 +176,14 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 true
             }
 
+            AgentEvent::ToolDeltaEvent { call_id, content } => {
+                text.lines.push(Line::from(vec![
+                    Span::styled(format!("{content}"), Style::default().fg(Color::Green))
+                ]));
+                delta = true;
+                true
+            }
+
             AgentEvent::ToolResultEvent{ call_id, content } => {
                 text.lines.push(Line::from(vec![
                     Span::styled(format!("⚡ {content}"), Style::default().fg(Color::Green))
@@ -264,7 +266,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {
     if app.scroll < app.max_scroll.saturating_sub(app.chat_height){
         frame.render_widget(bottom, layout[0]);
     }
-    app.input_line_count = x_size / w + 2;
+    app.input_line_count = (x_size / w + 2).max(3);
     frame.render_widget(input, layout[1]);
     frame.set_cursor_position((cursor_x, cursor_y));
 }

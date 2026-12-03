@@ -8,31 +8,13 @@ from config.global_config import GlobalConfig
 from memory.message import (
     SystemMessage, AssistantMessage, ErrorEvent, Input, Message, TextInput, TextOutput, TokenEvent,
     StopEvent, FunctionCallOutput, ContentEvent, ToolCallEvent, ToolResultEvent, ContentDeltaEvent, FunctionCall,
+    ToolDeltaEvent,
 )
 from tools.mcp.mcp_manage import mcp_manage
 
 tools = [
     {
-        "type": "function",
-        "function": {
-            "name": "brave_search",
-            "description": "联网搜索互联网最新信息",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "description": "搜索关键词"
-                    },
-                    "count": {
-                        "type": "integer",
-                        "description": "返回结果数量，默认5",
-                        "default": 5
-                    }
-                },
-                "required": ["query"]
-            }
-        }
+        "type": "web_search"
     },
     {
         "type": "function",
@@ -88,7 +70,7 @@ class CoreAgent:
         # if agents_md_content:
         #     self.messages.insert(0, SystemMessage(agents_md_content).to_dict())
 
-    def run(self, messages):
+    async def run(self, messages):
         # user_msg = self.messages[-1]
         # skill_match = self.skill_manage.match_skills(user_msg)
         # if skill_match:
@@ -111,7 +93,6 @@ class CoreAgent:
         #     self.messages.insert(0, SystemMessage(prompt).to_dict())
         try:
             while True:
-                # stream = self.adapter.stream_invoke(messages=self.messages, tools=tools)
                 stream = self.adapter.stream_invoke(messages=messages, tools=tools)
                 for event in self.parser.process_stream(stream):
                     if type(event) == ContentDeltaEvent:
@@ -123,24 +104,37 @@ class CoreAgent:
                         call_id = event.call_id
                         name = event.name
                         arguments = event.arguments
+                        if name == "web_search_call":
+                            yield ToolCallEvent(call_id, name, arguments)
+                            continue
                         messages.append(event.to_dict())
                         yield event
-                        yield ToolCallEvent(call_id, name, arguments)
                         try:
-                            args = json.loads(arguments) if arguments else {}
-                            tool_ret = getattr(asyncio.run(mcp_manage.call(name, args)), "content", None)
-                            if tool_ret is not None and len(tool_ret) > 0:
-                                res = getattr(tool_ret[0], tool_ret[0].type)
-                                tool_result = FunctionCallOutput(call_id, res)
+                            if name == "execute_bash":
+                                args = json.loads(arguments) if arguments else {}
+                                yield ToolCallEvent(call_id, name, list(args.values())[0])
+                                tool_res = ""
+                                async for res in mcp_manage.call_stream(name, args):
+                                    tool_res += res
+                                    yield ToolDeltaEvent(call_id, res)
+                                tool_result = FunctionCallOutput(call_id, tool_res)
                                 messages.append(tool_result.to_dict())
                                 yield tool_result
-                                yield ToolResultEvent(call_id, res)
                             else:
-                                res = "Tool Result is Null"
-                                tool_result = FunctionCallOutput(call_id, res)
-                                messages.append(tool_result.to_dict())
-                                yield tool_result
-                                yield ToolResultEvent(call_id, res)
+                                args = arguments
+                                tool_ret = getattr(await mcp_manage.call(name, args), "content", None)
+                                if tool_ret is not None and len(tool_ret) > 0:
+                                    res = getattr(tool_ret[0], tool_ret[0].type)
+                                    tool_result = FunctionCallOutput(call_id, res)
+                                    messages.append(tool_result.to_dict())
+                                    yield tool_result
+                                    yield ToolResultEvent(call_id, res)
+                                else:
+                                    res = "Tool Result is Null"
+                                    tool_result = FunctionCallOutput(call_id, res)
+                                    messages.append(tool_result.to_dict())
+                                    yield tool_result
+                                    yield ToolResultEvent(call_id, res)
                         except Exception as e:
                             res = f"CallTool Erroe：{e}"
                             tool_result = FunctionCallOutput(call_id, res)
