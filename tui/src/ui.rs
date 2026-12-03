@@ -20,17 +20,20 @@ pub fn draw(frame: &mut Frame, app: &mut App, sidebar_image: Option<&mut Statefu
     let layout = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
-            Constraint::Length(20),
+            Constraint::Max(20),
             Constraint::Fill(1)
         ]).split(frame.area());
 
     let left_area = layout[0];
-    let center_area = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Fill(1),
-            Constraint::Max(5)
-        ]).split(layout[1]);
+    // let center_area = Layout::default()
+    //     .direction(Direction::Vertical)
+    //     .constraints([
+    //         Constraint::Fill(1),
+    //         Constraint::Max(5)
+    //     ]).split(layout[1]);
+    let center_area = Layout::vertical([Constraint::Fill(1), Constraint::Length(app.input_line_count)])
+            .flex(ratatui::layout::Flex::Center)
+            .split(layout[1]);
 
     draw_left(frame, left_area, app, sidebar_image);
 
@@ -231,7 +234,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
     frame.render_stateful_widget(scrollbar, layout[1], &mut app.scrollbar);
 }
 
-fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
+fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {
     let layout = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -250,17 +253,18 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
         );
     let input_text: String = app.input.clone().into_iter().collect();
     let input = Paragraph::new(input_text)
-        .wrap(Wrap { trim: false })
+        .wrap(Wrap { trim: true })
         .block(block.clone());
     let inner_area = block.inner(area);
-    let characters : String= app.input.clone()[0..app.character_index].into_iter().collect();
     let w = inner_area.width; 
+    let characters : String= app.input.clone()[0..app.character_index].into_iter().collect();
     let x_size = characters.width() as u16;
     let cursor_x = inner_area.x + x_size % w;
     let cursor_y = inner_area.y + 1 + x_size / w;
     if app.scroll < app.max_scroll.saturating_sub(app.chat_height){
         frame.render_widget(bottom, layout[0]);
     }
+    app.input_line_count = x_size / w + 2;
     frame.render_widget(input, layout[1]);
     frame.set_cursor_position((cursor_x, cursor_y));
 }
@@ -282,9 +286,9 @@ fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
     let list = List::new(items)                                                                                                                                   
            .block(                                                                                                                                                   
                Block::default()                                                                                                                                     
-                   .title(" Session List ")
-                   .bg(Color::White)
-                   .fg(Color::Cyan)
+                   .title(" Sessions List ")
+                   .bg(Color::DarkGray)
+                   .fg(Color::White)
            )                                                                                                                                                         
            .highlight_style(Style::default().bg(Color::Gray).add_modifier(Modifier::BOLD))                                                                       
            .highlight_symbol(" ▸ ")                                                                                                                                  

@@ -5,19 +5,20 @@ use crate::{api::{AppStatus, SessionInfo}, event::{AgentEvent}};
 pub struct App {
     pub current_session_id: String,
 
-    pub input: Vec<char>,
-    pub character_index: usize,
-    pub cur_user_input: u8,
-    pub user_input: Vec<String>,
+    pub input: Vec<char>, //input char list
+    pub character_index: usize, // current cursor index
+    pub cur_user_input: u8, // current input string
+    pub user_input: Vec<String>, //user input list (String)
+    pub input_line_count: u16, //input_area line count
 
     pub blocks: Vec<AgentEvent>,
 
-    pub max_scroll: u16,
-    pub scroll: u16,
-    pub chat_height: u16,
-    pub bottom_line: u16,
-    pub bottom_style: Style,
-    pub scroll_bottom_pending: bool,
+    pub max_scroll: u16, //text max line count
+    pub scroll: u16, //current line count
+    pub chat_height: u16,//chat area height
+    pub bottom_line: u16,//bottom area line 
+    pub bottom_style: Style,//bottom area style
+    pub scroll_bottom_pending: bool, //auto bottom
 
     pub scrollbar: ScrollbarState,
 
@@ -38,6 +39,7 @@ impl App {
             character_index: 0,
             cur_user_input: 0,
             user_input: Vec::new(),
+            input_line_count: 0,
             blocks: Vec::new(),
             max_scroll: 0,
             scroll: 0,
