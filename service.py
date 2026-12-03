@@ -90,12 +90,16 @@ async def get_history(session_id: str, limit: int = 50):
                 elif role == "assistant":
                     if type(content) == str:
                         history.append(ContentEvent(content).to_dict())
-                    # if type(content) == list:
-                    #     history.append(ContentEvent(content[0]["text"]).to_dict())
-                elif role == "tool":
-                    call_id = message["tool_call_id"]
-                    name = message["name"]
-                    history.append(ToolCallEvent(call_id, name, "").to_dict())
+        elif type(message) == dict and message.get("type") is not None:
+            message_type = message["type"]
+            call_id = message["call_id"]
+            if message_type == "function_call":
+                name = message["name"]
+                arguments = message["arguments"]
+                history.append(ToolCallEvent(call_id, name, arguments).to_dict())
+            elif message_type == "function_call_output":
+                output = message["output"]
+                history.append(ToolResultEvent(call_id, output).to_dict())
     return {"history": history}
 
 @app.get("/sessions")

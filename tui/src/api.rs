@@ -153,6 +153,11 @@ pub async fn fetch_session_history(session_id: String) -> Result<Vec<AgentEvent>
                     let name = msg["name"].as_str().unwrap_or("").to_string(); 
                     let args = msg["args"].as_str().unwrap_or("").to_string();
                     Some(AgentEvent::ToolCallEvent{ call_id: call_id, name: name, args: args})
+                },
+                "tool_result" => {
+                    let call_id = msg["call_id"].as_str().unwrap_or("").to_string();
+                    let content = msg["content"].as_str().unwrap_or("").to_string();
+                    Some(AgentEvent::ToolResultEvent { call_id, content })
                 }
                 _ => None,                                                                                      
            }                                                                                                   
