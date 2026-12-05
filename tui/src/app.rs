@@ -1,4 +1,4 @@
-use ratatui::{style::{Color, Style}, widgets::{ListState, ScrollbarState}};
+use ratatui::{style::{Color, Style}, widgets::{Block, ListState, ScrollbarState}};
 
 use crate::{api::{AppStatus, SessionInfo}, event::{AgentEvent}};
 
@@ -16,6 +16,7 @@ pub struct App {
     pub max_scroll: u16, //text max line count
     pub scroll: u16, //current line count
     pub chat_height: u16,//chat area height
+    pub chat_width: u16,
     pub bottom_line: u16,//bottom area line 
     pub bottom_style: Style,//bottom area style
     pub scroll_bottom_pending: bool, //auto bottom
@@ -29,6 +30,10 @@ pub struct App {
     pub sessions: Vec<SessionInfo>,                                            
     
     pub session_list_state: ListState,
+
+    pub completion_tokens: u64,
+    pub prompt_tokens: u64,
+    pub total_tokens: u64,
 }
 
 impl App {
@@ -44,6 +49,7 @@ impl App {
             max_scroll: 0,
             scroll: 0,
             chat_height: 0,
+            chat_width: 0,
             bottom_line: 65535,
             bottom_style: Style::default().fg(Color::DarkGray),
             scroll_bottom_pending: false,
@@ -52,6 +58,10 @@ impl App {
             show_session_popup: false,
             sessions: Vec::new(),
             session_list_state: ListState::default(),
+
+            completion_tokens: 0,
+            prompt_tokens: 0,
+            total_tokens: 0
         }
     }
 

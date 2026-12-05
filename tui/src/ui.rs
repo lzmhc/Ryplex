@@ -1,8 +1,12 @@
+use std::collections::HashMap;
 use std::format;
+use std::hash::Hash;
 use crate::event::AgentEvent;
 use crate::{app::App};
 use ratatui::layout::Alignment;
-use ratatui::style::{Stylize};
+use ratatui::macros::vertical;
+use ratatui::style::{Styled, Stylize};
+use ratatui::symbols::line;
 use ratatui::{layout::Rect, widgets::ListItem};
 use ratatui::widgets::{Clear, HighlightSpacing, List, ScrollbarState, Wrap};
 use ratatui_image::{StatefulImage, protocol::StatefulProtocol};
@@ -60,6 +64,7 @@ fn draw_left(
             Constraint::Length(1),
             Constraint::Length(2),
             Constraint::Length(2),
+            Constraint::Length(1),
             Constraint::Fill(1),
             Constraint::Length(12)
         ]).split(area);
@@ -108,7 +113,14 @@ fn draw_left(
     let scroll = app.scroll;
     let scroll_line = Paragraph::new(format!("总:{max_scroll} 行:{scroll}"))
         .style(Style::default().fg(Color::LightMagenta))
+        .alignment(Alignment::Center)
         .block(Block::bordered().borders(Borders::BOTTOM));
+    let prompt_tokens = app.prompt_tokens;
+    let completion_tokens = app.completion_tokens;
+    let total_tokens = app.total_tokens;
+    let token = Paragraph::new(format!("⇑{prompt_tokens}⇓{completion_tokens}➣{total_tokens}"))
+        .style(Style::default().fg(Color::LightBlue))
+        .alignment(Alignment::Center);
     frame.render_widget(left_os, rows[0]);
     frame.render_widget(left_model, rows[1]);
     frame.render_widget(left_reason, rows[2]);
@@ -118,8 +130,9 @@ fn draw_left(
     frame.render_widget(help_c, rows[6]);
     frame.render_widget(help_end, rows[7]);
     frame.render_widget(scroll_line, rows[8]);
+    frame.render_widget(token, rows[9]);
     if let Some(image) = sidebar_image {
-        frame.render_stateful_widget(StatefulImage::new(), rows[10], image);
+        frame.render_stateful_widget(StatefulImage::new(), rows[11], image);
     }
 }
 
@@ -131,96 +144,153 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             Constraint::Fill(1),
             Constraint::Length(2)
         ]).split(area);
-
-    let mut text = Text::default();
-    let mut delta = true;
+    
+    let chat_area = layout[0];
+    let scroll_area = layout[1];
+    app.chat_height = chat_area.height;
+    app.chat_width = chat_area.width;
+    let mut paragraph_map = HashMap::new();
+    let mut lines_count : u16 = 0;
+    let mut text_delta = Text::default();
+    let mut delta = false;
     for block in &app.blocks {
         match block {
             AgentEvent::User{content} => {
-                text.lines.push(Line::default());
-                text.lines.push(
+                let paragraph = Paragraph::new(Text::from(vec![
                     Line::from(Span::styled(format!("➪ {content}"), Style::default().fg(Color::White)))
-                );
-                text.lines.push(Line::default());
-                delta = true;
+                ])).wrap(Wrap { trim: true });
+                let lines= paragraph.line_count(app.chat_width) as u16;
+                paragraph_map.insert(lines_count, paragraph);
+                lines_count += lines;
+                // frame.render_widget(paragraph, chat_area);
                 true
             }
 
             AgentEvent::Content{ content } => {
+                let mut text = Text::default();
                 for c in content.split("\n"){
                     text.lines.push(Line::from(
                         Span::styled(format!("{c}"), Style::default().fg(Color::Cyan))
                     ));
                 }
+                let paragraph = Paragraph::new(text).wrap(Wrap { trim: true });
+                let lines= paragraph.line_count(app.chat_width) as u16;
+                paragraph_map.insert(lines_count, paragraph);
+                lines_count += lines;
+                // frame.render_widget(paragraph, chat_area);
                 true
             }
 
             AgentEvent::ContentDeltaEvent{ content } => {
-                if delta{
-                    text.lines.push(Line::default());
-                    delta = false;
-                }
-                
-                text.push_span(Span::from(Span::styled(format!("{content}"),Style::default().fg(Color::Cyan))));
+                delta = true;
+                text_delta.push_span(Span::from(Span::styled(format!("{content}"),Style::default().fg(Color::Cyan))));
                 if content.ends_with("\n"){
-                    text.lines.push(Line::default());
+                    text_delta.lines.push(Line::default());
                 }
+                // let paragraph = Paragraph::new(text);
+                // let lines= paragraph.line_count(app.chat_width) as u16;
+                // paragraph_map.insert(lines_count, paragraph);
+                // lines_count += lines;
+                // frame.render_widget(paragraph, chat_area);
                 true
             }
 
             AgentEvent::ToolCallEvent{ call_id, name, args } => {
-                text.lines.push(Line::from(vec![
-                    Span::styled(format!("🛠 {name}({args})"), Style::default().fg(Color::Yellow))
-                ]));
-                delta = true;
+                if delta {                                                                                                                               
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let lines = paragraph.line_count(app.chat_width) as u16;
+                    paragraph_map.insert(lines_count, paragraph);
+                    lines_count += lines;
+                    delta = false;
+                }
+                let paragraph = Paragraph::new(Text::from(vec![
+                    Line::from(Span::styled(format!("🛠 {name}({args})"), Style::default().fg(Color::Yellow)))
+                ])).wrap(Wrap { trim: true });
+                let lines = paragraph.line_count(app.chat_width) as u16;
+                paragraph_map.insert(lines_count, paragraph);
+                lines_count += lines;
+                // frame.render_widget(paragraph, chat_area);
+                // delta = true;
                 true
             }
 
             AgentEvent::ToolDeltaEvent { call_id, content } => {
-                text.lines.push(Line::from(vec![
-                    Span::styled(format!("{content}"), Style::default().fg(Color::Green))
-                ]));
-                delta = true;
+                if delta {                                                                                                                               
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let lines = paragraph.line_count(app.chat_width) as u16;
+                    paragraph_map.insert(lines_count, paragraph);
+                    lines_count += lines;
+                    delta = false;
+                }
+                let paragraph = Paragraph::new(Text::from(vec![
+                    Line::from(Span::styled(format!("{content}"), Style::default().fg(Color::Green)))
+                ])).wrap(Wrap { trim: true });
+                let lines = paragraph.line_count(app.chat_width) as u16;
+                paragraph_map.insert(lines_count, paragraph);
+                lines_count += lines;
                 true
             }
 
             AgentEvent::ToolResultEvent{ call_id, content } => {
-                text.lines.push(Line::from(vec![
-                    Span::styled(format!("⚡ {content}"), Style::default().fg(Color::Green))
-                ]));
-                delta = true;
+                let paragraph = Paragraph::new(Text::from(vec![
+                    Line::from(vec![Span::styled(format!("⚡ {content}"), Style::default().fg(Color::Green))])
+                ])).wrap(Wrap { trim: true });
+                let lines = paragraph.line_count(app.chat_width) as u16;
+                paragraph_map.insert(lines_count, paragraph);
+                lines_count += lines;
                 true
             }
 
             AgentEvent::Error{content} => {
-                text.lines.push(Line::from(vec![
-                    Span::styled(format!("❌{content}"), Style::default().fg(Color::Red))
-                ]));
-                delta = true;
+                if delta {                                                                                                                               
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let lines = paragraph.line_count(app.chat_width) as u16;
+                    paragraph_map.insert(lines_count, paragraph);
+                    lines_count += lines;
+                    delta = false;
+                }
+                let paragraph = Paragraph::new(Text::from(vec![
+                    Line::from(Span::styled(format!("❌{content}"), Style::default().fg(Color::Red)))
+                ])).wrap(Wrap { trim: true });
+                let lines = paragraph.line_count(app.chat_width) as u16;
+                paragraph_map.insert(lines_count, paragraph);
+                lines_count += lines;
                 true
             }
 
             AgentEvent::Token { completion_tokens, prompt_tokens, total_tokens } => {
-                let s = format!("(⇑{}⇓{}➣{})", completion_tokens, prompt_tokens, total_tokens);
-                text.push_span(Span::from(
-                    Span::styled(s, Style::default().fg(Color::DarkGray))
-                ));
-                delta = true;
+                if delta{
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let lines= paragraph.line_count(app.chat_width) as u16;
+                    paragraph_map.insert(lines_count, paragraph);
+                    lines_count += lines;
+                }
+                // let s = format!("(⇑{}⇓{}➣{})", completion_tokens, prompt_tokens, total_tokens);
+                // let span = Span::from(Span::styled(s, Style::default().fg(Color::DarkGray)));
+                app.completion_tokens = *completion_tokens;
+                app.prompt_tokens = *prompt_tokens;
+                app.total_tokens = *total_tokens;
                 true
             }
 
             AgentEvent::Stop{} => {
+                if delta{
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let lines= paragraph.line_count(app.chat_width) as u16;
+                    paragraph_map.insert(lines_count, paragraph);
+                    lines_count += lines;
+                }
                 true
-            }
-
-            _ => {
-                false
             }
         };
     }
-    let chat = Paragraph::new(text).wrap(Wrap { trim: false });
-    app.chat_height = layout[0].height;
-    app.max_scroll = chat.line_count(layout[0].width) as u16;
+    if delta{
+        let paragraph = Paragraph::new( text_delta ).wrap(Wrap { trim: true });
+        let lines= paragraph.line_count(app.chat_width) as u16;
+        paragraph_map.insert(lines_count, paragraph);
+        lines_count += lines;
+    }
+    app.max_scroll = lines_count;
     let max_offset = app.max_scroll.saturating_sub(app.chat_height);
     if app.scroll_bottom_pending {
         app.scroll = max_offset;
@@ -228,12 +298,49 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
     }else{
         app.scroll = app.scroll.min(max_offset);
     }
+    let mut render_paragraph_list = Vec::new();
+    let mut render_constraint_list = Vec::new();
+    if paragraph_map.len() as u16 > 0{
+        let mut chat_lines_index: Vec<u16> = paragraph_map.keys().copied().collect();
+        chat_lines_index.sort_unstable();
+        let mut i = app.scroll;
+        while i < app.max_scroll{
+            if i.saturating_sub(app.scroll) >= app.chat_height{
+                break;
+            }
+            let start_line_index = chat_lines_index.partition_point(|&x| x <= i).saturating_sub(1);
+            let start_line = chat_lines_index[start_line_index];
+            eprintln!("i={i} start_line={start_line}");
+            if let Some(paragraph) = paragraph_map.get(&(start_line)) {
+                let offset = app.scroll.saturating_sub(start_line);
+                let line_count = paragraph.line_count(app.chat_width) as u16;
+                i =start_line + line_count;
+                if i > app.scroll + app.chat_height {
+                    render_constraint_list.push(Constraint::Fill(1));
+                }else if offset > 0{
+                    render_constraint_list.push(Constraint::Length(i-app.scroll));
+                }else{
+                    render_constraint_list.push(Constraint::Length(line_count));
+                }
+                eprintln!("offset = {offset}");
+                render_paragraph_list.push(paragraph.clone().scroll((offset, 0)));
+            }
+        }
+        let chat_layout = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints(render_constraint_list)
+            .split(chat_area);
+        let mut j= 0;
+        for i in render_paragraph_list{
+            eprintln!("draw {j}");
+            frame.render_widget(i, chat_layout[j]);
+            j+=1;
+        }
+    }
     app.scrollbar = ScrollbarState::new(app.max_scroll.saturating_sub(app.chat_height).into())
         .position(usize::from(app.scroll));
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
-    
-    frame.render_widget(chat.scroll((app.scroll, 0)), layout[0]);
-    frame.render_stateful_widget(scrollbar, layout[1], &mut app.scrollbar);
+    frame.render_stateful_widget(scrollbar, scroll_area, &mut app.scrollbar);
 }
 
 fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {

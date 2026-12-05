@@ -89,7 +89,7 @@ fn run() -> color_eyre::eyre::Result<()> {
         })?;
         // let draw_time = draw_start.elapsed();
         // eprintln!("draw: {:.2} ms", draw_time.as_secs_f64() * 1000.0);
-        if ct_event::poll(Duration::from_millis(60))? {
+        if ct_event::poll(Duration::from_millis(16))? {
             for _ in 0..12{
                 if !ct_event::poll(Duration::ZERO)? {
                     break;
@@ -199,10 +199,10 @@ fn run() -> color_eyre::eyre::Result<()> {
                                     app.scroll = 0;
                                 }
                                 KeyCode::PageUp => {
-                                    app.scroll = app.scroll.saturating_sub(app.chat_height-2);
+                                    app.scroll = app.scroll.saturating_sub(1);
                                 }
                                 KeyCode::PageDown => {
-                                    app.scroll = app.scroll.saturating_add(app.chat_height-2);
+                                    app.scroll = app.scroll.saturating_add(1);
                                 }
                                 KeyCode::Up => {
                                     app.reset_cursor();
