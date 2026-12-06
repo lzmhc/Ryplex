@@ -18,7 +18,7 @@ class McpServerManage():
             self.mcp_config = json.load(f)
     @asynccontextmanager
     async def connected(self):
-        group = ClientGroup.from_config(self.mcp_config)
+        group: ClientGroup = ClientGroup.from_config(self.mcp_config)
         async with group:
             tools = await group.list_tools()
             self.client_group = group
@@ -31,7 +31,12 @@ class McpServerManage():
     def get_mcp_servers(self) -> dict:
         return self.mcp_map
     async def call_stream(self, name: str, args):
-        return await self.client_group.call_tool(name, arguments=args)
+        result = await self.client_group.call_tool(name, args)
+        for block in result.content:
+            yield block.text
+        # async for i in self.client_group.call_tool(name, arguments=args):
+        #     print(i)
+        #     yield i
     async def call(self, key, name, args):
         try:
             mcp_server = self.mcp_map[key]

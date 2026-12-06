@@ -11,9 +11,9 @@ from memory.message import (
 from tools.mcp_server_manage import mcp_server_manage
 
 tools = [
-    {
-        "type": "web_search"
-    },
+    # {
+    #     "type": "web_search"
+    # },
     {
         "type": "function",
         "name": "shell_mcp_execute_bash",
@@ -93,7 +93,7 @@ class CoreAgent:
                                 args = json.loads(arguments) if arguments else {}
                                 yield ToolCallEvent(call_id, name, list(args.values())[0])
                                 tool_res = ""
-                                async for res in mcp_server_manage.call_stream(name, list(args.values())[0]):
+                                async for res in mcp_server_manage.call_stream(name, args):
                                     tool_res += res
                                     yield ToolDeltaEvent(call_id, res)
                                 tool_result = FunctionCallOutput(call_id, tool_res)
