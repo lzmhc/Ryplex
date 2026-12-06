@@ -8,7 +8,7 @@ use ratatui::macros::vertical;
 use ratatui::style::{Styled, Stylize};
 use ratatui::symbols::line;
 use ratatui::{layout::Rect, widgets::ListItem};
-use ratatui::widgets::{Clear, HighlightSpacing, List, ScrollbarState, Wrap};
+use ratatui::widgets::{BorderType, Clear, HighlightSpacing, List, ScrollbarState, Wrap};
 use ratatui_image::{StatefulImage, protocol::StatefulProtocol};
 use ratatui::{
     Frame,
@@ -157,12 +157,13 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
         match block {
             AgentEvent::User{content} => {
                 let paragraph = Paragraph::new(Text::from(vec![
-                    Line::from(Span::styled(format!("➪ {content}"), Style::default().fg(Color::White)))
-                ])).wrap(Wrap { trim: true });
+                    Line::default(),
+                    Line::from(Span::styled(format!("➪ {content}"), Style::default().fg(Color::White))),
+                    Line::default()
+                ])).wrap(Wrap { trim: false });
                 let lines= paragraph.line_count(app.chat_width) as u16;
                 paragraph_map.insert(lines_count, paragraph);
                 lines_count += lines;
-                // frame.render_widget(paragraph, chat_area);
                 true
             }
 
@@ -173,31 +174,27 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                         Span::styled(format!("{c}"), Style::default().fg(Color::Cyan))
                     ));
                 }
-                let paragraph = Paragraph::new(text).wrap(Wrap { trim: true });
+                let paragraph = Paragraph::new(text).wrap(Wrap { trim: false });
                 let lines= paragraph.line_count(app.chat_width) as u16;
                 paragraph_map.insert(lines_count, paragraph);
                 lines_count += lines;
-                // frame.render_widget(paragraph, chat_area);
                 true
             }
 
             AgentEvent::ContentDeltaEvent{ content } => {
                 delta = true;
-                text_delta.push_span(Span::from(Span::styled(format!("{content}"),Style::default().fg(Color::Cyan))));
-                if content.ends_with("\n"){
-                    text_delta.lines.push(Line::default());
+                for (index, part) in content.split('\n').enumerate(){
+                    if index > 0{
+                        text_delta.lines.push(Line::default());
+                    }
+                    text_delta.push_span(Span::from(Span::styled(part.to_string(),Style::default().fg(Color::Cyan))));
                 }
-                // let paragraph = Paragraph::new(text);
-                // let lines= paragraph.line_count(app.chat_width) as u16;
-                // paragraph_map.insert(lines_count, paragraph);
-                // lines_count += lines;
-                // frame.render_widget(paragraph, chat_area);
                 true
             }
 
             AgentEvent::ToolCallEvent{ call_id, name, args } => {
                 if delta {                                                                                                                               
-                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines = paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
                     lines_count += lines;
@@ -205,26 +202,26 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 }
                 let paragraph = Paragraph::new(Text::from(vec![
                     Line::from(Span::styled(format!("🛠 {name}({args})"), Style::default().fg(Color::Yellow)))
-                ])).wrap(Wrap { trim: true });
+                ])).wrap(Wrap { trim: false });
                 let lines = paragraph.line_count(app.chat_width) as u16;
                 paragraph_map.insert(lines_count, paragraph);
                 lines_count += lines;
-                // frame.render_widget(paragraph, chat_area);
-                // delta = true;
                 true
             }
 
             AgentEvent::ToolDeltaEvent { call_id, content } => {
                 if delta {                                                                                                                               
-                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines = paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
                     lines_count += lines;
                     delta = false;
                 }
-                let paragraph = Paragraph::new(Text::from(vec![
-                    Line::from(Span::styled(format!("{content}"), Style::default().fg(Color::Green)))
-                ])).wrap(Wrap { trim: true });
+                let mut text = Text::default();
+                for (index, part) in content.split('\n').enumerate(){
+                    text.push_line(Line::from(Span::styled(part, Style::default().fg(Color::Green))));
+                }
+                let paragraph = Paragraph::new(text).wrap(Wrap { trim: false });
                 let lines = paragraph.line_count(app.chat_width) as u16;
                 paragraph_map.insert(lines_count, paragraph);
                 lines_count += lines;
@@ -232,9 +229,11 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             }
 
             AgentEvent::ToolResultEvent{ call_id, content } => {
-                let paragraph = Paragraph::new(Text::from(vec![
-                    Line::from(vec![Span::styled(format!("⚡ {content}"), Style::default().fg(Color::Green))])
-                ])).wrap(Wrap { trim: true });
+                let mut text = Text::default();
+                for (index, part) in content.split('\n').enumerate(){
+                    text.push_line(Line::from(Span::styled(part, Style::default().fg(Color::Green))));
+                }
+                let paragraph = Paragraph::new(text).wrap(Wrap { trim: false });
                 let lines = paragraph.line_count(app.chat_width) as u16;
                 paragraph_map.insert(lines_count, paragraph);
                 lines_count += lines;
@@ -243,7 +242,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
 
             AgentEvent::Error{content} => {
                 if delta {                                                                                                                               
-                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines = paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
                     lines_count += lines;
@@ -251,7 +250,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 }
                 let paragraph = Paragraph::new(Text::from(vec![
                     Line::from(Span::styled(format!("❌{content}"), Style::default().fg(Color::Red)))
-                ])).wrap(Wrap { trim: true });
+                ])).wrap(Wrap { trim: false });
                 let lines = paragraph.line_count(app.chat_width) as u16;
                 paragraph_map.insert(lines_count, paragraph);
                 lines_count += lines;
@@ -260,13 +259,11 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
 
             AgentEvent::Token { completion_tokens, prompt_tokens, total_tokens } => {
                 if delta{
-                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines= paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
                     lines_count += lines;
                 }
-                // let s = format!("(⇑{}⇓{}➣{})", completion_tokens, prompt_tokens, total_tokens);
-                // let span = Span::from(Span::styled(s, Style::default().fg(Color::DarkGray)));
                 app.completion_tokens = *completion_tokens;
                 app.prompt_tokens = *prompt_tokens;
                 app.total_tokens = *total_tokens;
@@ -275,7 +272,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
 
             AgentEvent::Stop{} => {
                 if delta{
-                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: true });
+                    let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines= paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
                     lines_count += lines;
@@ -285,7 +282,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
         };
     }
     if delta{
-        let paragraph = Paragraph::new( text_delta ).wrap(Wrap { trim: true });
+        let paragraph = Paragraph::new( text_delta ).wrap(Wrap { trim: false });
         let lines= paragraph.line_count(app.chat_width) as u16;
         paragraph_map.insert(lines_count, paragraph);
         lines_count += lines;
@@ -310,7 +307,6 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             }
             let start_line_index = chat_lines_index.partition_point(|&x| x <= i).saturating_sub(1);
             let start_line = chat_lines_index[start_line_index];
-            eprintln!("i={i} start_line={start_line}");
             if let Some(paragraph) = paragraph_map.get(&(start_line)) {
                 let offset = app.scroll.saturating_sub(start_line);
                 let line_count = paragraph.line_count(app.chat_width) as u16;
@@ -322,7 +318,6 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 }else{
                     render_constraint_list.push(Constraint::Length(line_count));
                 }
-                eprintln!("offset = {offset}");
                 render_paragraph_list.push(paragraph.clone().scroll((offset, 0)));
             }
         }

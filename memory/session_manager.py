@@ -1,9 +1,8 @@
 import json
 from pathlib import Path
-from datetime import datetime
-from typing import List, Dict, Optional
+from typing import List, Dict
 
-from memory.message import JsonlMessage, Message
+from memory.message import JsonlMessage
 
 
 class SessionManager:

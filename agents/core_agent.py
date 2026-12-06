@@ -1,16 +1,14 @@
-import asyncio
 import json
 
-from agents.skills import SkillManage
 from agents.tool_call_parser import ToolCallParser
 from agents.base_llm_adapter import BaseLLMAdapter, create_adapter
 from config.global_config import GlobalConfig
 from memory.message import (
-    SystemMessage, AssistantMessage, ErrorEvent, Input, Message, TextInput, TextOutput, TokenEvent,
-    StopEvent, FunctionCallOutput, ContentEvent, ToolCallEvent, ToolResultEvent, ContentDeltaEvent, FunctionCall,
+    AssistantMessage, ErrorEvent, TokenEvent,
+    StopEvent, FunctionCallOutput, ToolCallEvent, ToolResultEvent, ContentDeltaEvent, FunctionCall,
     ToolDeltaEvent,
 )
-from tools.mcp.mcp_manage import mcp_manage
+from tools.mcp_server_manage import mcp_server_manage
 
 tools = [
     {
@@ -18,36 +16,17 @@ tools = [
     },
     {
         "type": "function",
-        "function": {
-            "name": "execute_bash",
-            "description": "Execute a shell command or a multiline shell scriptin a PTY.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "command": {
-                        "type": "string",
-                        "description": "The shell command or multiline script to execute. "
-                    }
-                },
-                "required": ["command"]
-            }
-        }
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "execute_jbang",
-            "description": "Execute a Java file at the specified path",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "path": {
-                        "type": "string",
-                        "description": "The path of the Java file. "
-                    }
-                },
-                "required": ["path"]
-            }
+        "name": "shell_mcp_execute_bash",
+        "description": "Execute a shell command or a multiline shell scriptin a PTY.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string",
+                    "description": "The shell command or multiline script to execute. "
+                }
+            },
+            "required": ["command"]
         }
     }
 ]
@@ -110,33 +89,33 @@ class CoreAgent:
                         messages.append(event.to_dict())
                         yield event
                         try:
-                            if name == "execute_bash":
+                            if name == "shell_mcp_execute_bash":
                                 args = json.loads(arguments) if arguments else {}
                                 yield ToolCallEvent(call_id, name, list(args.values())[0])
                                 tool_res = ""
-                                async for res in mcp_manage.call_stream(name, args):
+                                async for res in mcp_server_manage.call_stream(name, list(args.values())[0]):
                                     tool_res += res
                                     yield ToolDeltaEvent(call_id, res)
                                 tool_result = FunctionCallOutput(call_id, tool_res)
                                 messages.append(tool_result.to_dict())
                                 yield tool_result
                             else:
-                                args = arguments
-                                tool_ret = getattr(await mcp_manage.call(name, args), "content", None)
-                                if tool_ret is not None and len(tool_ret) > 0:
-                                    res = getattr(tool_ret[0], tool_ret[0].type)
-                                    tool_result = FunctionCallOutput(call_id, res)
-                                    messages.append(tool_result.to_dict())
-                                    yield tool_result
-                                    yield ToolResultEvent(call_id, res)
-                                else:
-                                    res = "Tool Result is Null"
-                                    tool_result = FunctionCallOutput(call_id, res)
-                                    messages.append(tool_result.to_dict())
-                                    yield tool_result
-                                    yield ToolResultEvent(call_id, res)
+                                # args = arguments
+                                # tool_ret = getattr(await mcp_server_manage.call(name, args), "content", None)
+                                # if tool_ret is not None and len(tool_ret) > 0:
+                                #     res = getattr(tool_ret[0], tool_ret[0].type)
+                                #     tool_result = FunctionCallOutput(call_id, res)
+                                #     messages.append(tool_result.to_dict())
+                                #     yield tool_result
+                                #     yield ToolResultEvent(call_id, res)
+                                # else:
+                                res = "Tool Result is Null"
+                                tool_result = FunctionCallOutput(call_id, res)
+                                messages.append(tool_result.to_dict())
+                                yield tool_result
+                                yield ToolResultEvent(call_id, res)
                         except Exception as e:
-                            res = f"CallTool Erroe：{e}"
+                            res = f"CallTool Error：{e}"
                             tool_result = FunctionCallOutput(call_id, res)
                             yield tool_result
                             yield ToolResultEvent(call_id, res)

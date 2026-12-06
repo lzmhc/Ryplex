@@ -53,5 +53,5 @@ cargo run
 
 ## Tech Stack
 
-- **Backend**: Python, FastAPI
-- **Frontend**: Rust, Ratatui
+- **loop**: Python, FastAPI, FastMCP
+- **tui**: Rust, Ratatui

@@ -1,5 +1,6 @@
 import platform
 import time
+from contextlib import asynccontextmanager
 from typing import List, Dict
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
@@ -11,12 +12,14 @@ from memory.message import UserMessage, AssistantMessage, SystemMessage, TextInp
     ToolResultEvent, ContentEvent, ToolCallEvent, ErrorEvent, TokenEvent, Event, UserEvent, ContentDeltaEvent, \
     FunctionCall, FunctionCallOutput, ToolDeltaEvent
 from memory.session_manager import SessionManager
-from tools.mcp.mcp_manage import McpManage
-
-app = FastAPI()
+from tools.mcp_server_manage import mcp_server_manage
 config = GlobalConfig()
 session_manager = SessionManager()
-mcp_manage = McpManage()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+   async with mcp_server_manage.connected():
+       yield
+app = FastAPI(lifespan=lifespan)
 @app.get("/status")
 async def status():
     return {

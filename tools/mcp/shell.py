@@ -3,7 +3,9 @@ import pty
 import select
 import subprocess
 import termios
-
+from fastmcp import FastMCP
+from pydantic import Field
+mcp = FastMCP("shell_mcp")
 class ShellSession:
     def __init__(self):
         self.master, slave = pty.openpty()
@@ -36,3 +38,17 @@ class ShellSession:
             if not chunk:
                 break
             yield chunk.decode("utf-8")
+
+shell_session = ShellSession()
+@mcp.tool(
+    name="execute_bash",
+    title="execute_bash",
+    description="Execute a shell command or a multiline shell scriptin a PTY.",
+    meta={"version": "1.0", "author": "lzmhc"}
+)
+async def execute_bash(command: str = Field(description = "The shell command or multiline script to execute.")):
+    async for r in  shell_session.execute(command):
+        yield r
+
+if __name__ == "__main__":
+    mcp.run()
