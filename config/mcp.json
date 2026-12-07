@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "shell_mcp": {
+        "command": "uv",
+        "args": [
+          "run",
+          "--with",
+          "fastmcp",
+          "fastmcp",
+          "run",
+          "/home/mhc/Documents/Ryplex/tools/mcp/shell.py"
+        ]
+    }
+  }
+}

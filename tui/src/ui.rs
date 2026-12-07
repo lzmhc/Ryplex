@@ -327,7 +327,6 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             .split(chat_area);
         let mut j= 0;
         for i in render_paragraph_list{
-            eprintln!("draw {j}");
             frame.render_widget(i, chat_layout[j]);
             j+=1;
         }

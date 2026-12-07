@@ -89,17 +89,17 @@ class CoreAgent:
                         messages.append(event.to_dict())
                         yield event
                         try:
-                            if name == "shell_mcp_execute_bash":
-                                args = json.loads(arguments) if arguments else {}
-                                yield ToolCallEvent(call_id, name, list(args.values())[0])
-                                tool_res = ""
-                                async for res in mcp_server_manage.call_stream(name, args):
-                                    tool_res += res
-                                    yield ToolDeltaEvent(call_id, res)
-                                tool_result = FunctionCallOutput(call_id, tool_res)
-                                messages.append(tool_result.to_dict())
-                                yield tool_result
-                            else:
+                            # if name == "shell_mcp_execute_bash":
+                            args = json.loads(arguments) if arguments else {}
+                            yield ToolCallEvent(call_id, name, list(args.values())[0])
+                            tool_res = ""
+                            async for res in mcp_server_manage.call(name, args):
+                                tool_res += res
+                                yield ToolDeltaEvent(call_id, res)
+                            tool_result = FunctionCallOutput(call_id, tool_res)
+                            messages.append(tool_result.to_dict())
+                            yield tool_result
+                            # else:
                                 # args = arguments
                                 # tool_ret = getattr(await mcp_server_manage.call(name, args), "content", None)
                                 # if tool_ret is not None and len(tool_ret) > 0:
@@ -109,11 +109,11 @@ class CoreAgent:
                                 #     yield tool_result
                                 #     yield ToolResultEvent(call_id, res)
                                 # else:
-                                res = "Tool Result is Null"
-                                tool_result = FunctionCallOutput(call_id, res)
-                                messages.append(tool_result.to_dict())
-                                yield tool_result
-                                yield ToolResultEvent(call_id, res)
+                                # res = "Tool Result is Null"
+                                # tool_result = FunctionCallOutput(call_id, res)
+                                # messages.append(tool_result.to_dict())
+                                # yield tool_result
+                                # yield ToolResultEvent(call_id, res)
                         except Exception as e:
                             res = f"CallTool Error：{e}"
                             tool_result = FunctionCallOutput(call_id, res)
