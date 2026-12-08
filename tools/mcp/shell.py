@@ -49,6 +49,3 @@ shell_session = ShellSession()
 async def execute_bash(command: str = Field(description = "The shell command or multiline script to execute.")):
     async for r in  shell_session.execute(command):
         yield r
-
-if __name__ == "__main__":
-    mcp.run()

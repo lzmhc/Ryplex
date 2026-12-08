@@ -4,9 +4,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastmcp import ClientGroup
-from fastmcp.tools import FunctionTool
-from mcp_types import Tool
-
 
 class McpServerManage():
     def __init__(self):
@@ -27,12 +24,13 @@ class McpServerManage():
 
     async def call(self, name: str, args):
         result = await self.client_group.call_tool(name, args)
-        for block in result.content:
-            yield block.text
+        return result.content
 
 mcp_server_manage = McpServerManage()
 
+async def main():
+    async with mcp_server_manage.connected():
+        print(await mcp_server_manage.call("shell_mcp_execute_bash", {"command": "echo \"第四次 MCP 测试！时间: $(date)\" && python3 --version"}))
+
 if __name__ == "__main__":
-    pass
-    # print(mcp_server_manage.get_mcp_servers())
-    # asyncio.run(mcp_server_manage.main())
+    asyncio.run(main())
