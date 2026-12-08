@@ -92,7 +92,9 @@ class CoreAgent:
                         try:
                             args = json.loads(arguments) if arguments else {}
                             tool_res = await mcp_server_manage.call(name, args)
-                            yield ToolDeltaEvent(call_id, tool_res[0].text)
+                            tool_text = json.loads(tool_res[0].text)
+                            for text in tool_text:
+                                yield ToolDeltaEvent(call_id, text)
                             tool_result = FunctionCallOutput(call_id, tool_res[0].text)
                             messages.append(tool_result.to_dict())
                             yield tool_result

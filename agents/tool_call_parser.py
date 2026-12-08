@@ -40,7 +40,6 @@ class ToolCallParser:
                 usage = event.response.usage
                 yield TokenEvent(usage.input_tokens, usage.output_tokens, usage.total_tokens)
                 output = event.response.output
-                print(output)
                 for item in output:
                     if getattr(item, "type", None) is not None:
                         item_types.append(item.type)
