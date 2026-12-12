@@ -1,15 +1,33 @@
 {
   "mcpServers": {
     "shell_mcp": {
-        "command": "uv",
-        "args": [
-          "run",
-          "--with",
-          "fastmcp",
-          "fastmcp",
-          "run",
-          "/home/mhc/Documents/Ryplex/tools/mcp/shell.py"
-        ]
+      "command": "uv",
+      "args": [
+        "run",
+        "--with",
+        "fastmcp",
+        "fastmcp",
+        "run",
+        "/home/mhc/Documents/Ryplex/tools/mcp/shell.py"
+      ]
+    },
+     "mcp-server-mysql": {
+      "command": "node",
+      "args": [
+        "/home/mhc/Documents/mcp-server-mysql/dist/index.js",
+        "--stdio"
+      ],
+      "env": {
+        "MYSQL_HOST": "localhost",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "xxxxx",
+        "MYSQL_PASS": "xxxxx",
+        "MYSQL_DB": "xxxxx",
+        "ALLOW_INSERT_OPERATION": "true",
+        "ALLOW_UPDATE_OPERATION": "true",
+        "ALLOW_DELETE_OPERATION": "false",
+        "ALLOW_DDL_OPERATION": "false"
+      }
     }
   }
 }

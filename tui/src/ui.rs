@@ -144,7 +144,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             Constraint::Fill(1),
             Constraint::Length(2)
         ]).split(area);
-    
+
     let chat_area = layout[0];
     let scroll_area = layout[1];
     app.chat_height = chat_area.height;
@@ -171,7 +171,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                 let mut text = Text::default();
                 for c in content.split("\n"){
                     text.lines.push(Line::from(
-                        Span::styled(format!("{c}"), Style::default().fg(Color::Cyan))
+                        Span::styled(format!("{c}"), Style::default().fg(Color::Gray))
                     ));
                 }
                 let paragraph = Paragraph::new(text).wrap(Wrap { trim: false });
@@ -187,13 +187,13 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
                     if index > 0{
                         text_delta.lines.push(Line::default());
                     }
-                    text_delta.push_span(Span::from(Span::styled(part.to_string(),Style::default().fg(Color::Cyan))));
+                    text_delta.push_span(Span::from(Span::styled(part.to_string(),Style::default().fg(Color::Gray))));
                 }
                 true
             }
 
             AgentEvent::ToolCallEvent{ call_id, name, args } => {
-                if delta {                                                                                                                               
+                if delta {
                     let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines = paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
@@ -210,7 +210,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             }
 
             AgentEvent::ToolDeltaEvent { call_id, content } => {
-                if delta {                                                                                                                               
+                if delta {
                     let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines = paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
@@ -241,7 +241,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App) {
             }
 
             AgentEvent::Error{content} => {
-                if delta {                                                                                                                               
+                if delta {
                     let paragraph = Paragraph::new(std::mem::take(&mut text_delta)).wrap(Wrap { trim: false });
                     let lines = paragraph.line_count(app.chat_width) as u16;
                     paragraph_map.insert(lines_count, paragraph);
@@ -344,7 +344,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {
             Constraint::Length(1),
             Constraint::Fill(1)
         ]).split(area);
-    
+
     let bottom = Paragraph::new("▾ Jump to latest message")
             .style(app.bottom_style)
             .alignment(Alignment::Center);
@@ -359,7 +359,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {
         .wrap(Wrap { trim: true })
         .block(block.clone());
     let inner_area = block.inner(area);
-    let w = inner_area.width; 
+    let w = inner_area.width;
     let characters : String= app.input.clone()[0..app.character_index].into_iter().collect();
     let x_size = characters.width() as u16;
     let cursor_x = inner_area.x + x_size % w;
@@ -375,27 +375,27 @@ fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {
 fn draw_session_popup(frame: &mut Frame, _area: Rect, app: &mut App) {
     let area = frame.area();
     let popup_area = area.centered(
-        Constraint::Percentage(60), 
+        Constraint::Percentage(60),
         Constraint::Percentage(50)
     );
-    
+
     let items: Vec<ListItem> = app
         .sessions
         .iter()
-        .map(|s| {                                                                                                                                       
-            ListItem::new(Line::from(format!("{}", &s.session_id)))    
+        .map(|s| {
+            ListItem::new(Line::from(format!("{}", &s.session_id)))
         })
         .collect();
-    let list = List::new(items)                                                                                                                                   
-           .block(                                                                                                                                                   
-               Block::default()                                                                                                                                     
+    let list = List::new(items)
+           .block(
+               Block::default()
                    .title(" Sessions List ")
                    .bg(Color::DarkGray)
                    .fg(Color::White)
-           )                                                                                                                                                         
-           .highlight_style(Style::default().bg(Color::Gray).add_modifier(Modifier::BOLD))                                                                       
-           .highlight_symbol(" ▸ ")                                                                                                                                  
-           .highlight_spacing(HighlightSpacing::Always);                                                                                                             
+           )
+           .highlight_style(Style::default().bg(Color::Gray).add_modifier(Modifier::BOLD))
+           .highlight_symbol(" ▸ ")
+           .highlight_spacing(HighlightSpacing::Always);
     frame.render_widget(Clear, popup_area);
     frame.render_stateful_widget(list, popup_area, &mut app.session_list_state);
 }

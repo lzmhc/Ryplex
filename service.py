@@ -20,8 +20,11 @@ async def lifespan(app: FastAPI):
    async with mcp_server_manage.connected():
        yield
 app = FastAPI(lifespan=lifespan)
+tools = []
 @app.get("/status")
 async def status():
+    global tools
+    tools = await mcp_server_manage.generate_json()
     return {
         "name": platform.system(),
         "model": config.get_config().get_model(),
@@ -48,7 +51,8 @@ async def chat(request: Request):
         messages.append(message.get("message"))
     messages.append(latest_message)
     agent = CoreAgent(
-        config
+        config,
+        tools
     )
     async def event_stream(current_id, messages):
         parent_id = current_id

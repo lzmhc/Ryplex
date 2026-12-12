@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 from agents.tool_call_parser import ToolCallParser
@@ -10,29 +11,8 @@ from memory.message import (
 )
 from tools.mcp_server_manage import mcp_server_manage
 
-tools = [
-    # {
-    #     "type": "web_search"
-    # },
-    {
-        "type": "function",
-        "name": "shell_mcp_execute_bash",
-        "description": "Execute a shell command or a multiline shell scriptin a PTY.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "command": {
-                    "type": "string",
-                    "description": "The shell command or multiline script to execute. "
-                }
-            },
-            "required": ["command"]
-        }
-    }
-]
-
 class CoreAgent:
-    def __init__(self, config: GlobalConfig):
+    def __init__(self, config: GlobalConfig, tools: list):
         super().__init__()
         self.config = config
         self.adapter: BaseLLMAdapter = create_adapter(
@@ -45,6 +25,7 @@ class CoreAgent:
         )
         # self.skill_manage = SkillManage(self.config)
         self.parser = ToolCallParser()
+        self.tools = tools
         # agents_md_content = load_agents_md()
         # if agents_md_content:
         #     self.messages.insert(0, SystemMessage(agents_md_content).to_dict())
@@ -72,7 +53,7 @@ class CoreAgent:
         #     self.messages.insert(0, SystemMessage(prompt).to_dict())
         try:
             while True:
-                stream = self.adapter.stream_invoke(messages=messages, tools=tools)
+                stream = self.adapter.stream_invoke(messages=messages, tools=self.tools)
                 for event in self.parser.process_stream(stream):
                     if type(event) == ContentDeltaEvent:
                         yield event
@@ -92,18 +73,22 @@ class CoreAgent:
                         try:
                             args = json.loads(arguments) if arguments else {}
                             tool_res = await mcp_server_manage.call(name, args)
-                            tool_text = json.loads(tool_res[0].text)
-                            for text in tool_text:
-                                yield ToolDeltaEvent(call_id, text)
-                            tool_result = FunctionCallOutput(call_id, tool_res[0].text)
-                            messages.append(tool_result.to_dict())
-                            yield tool_result
+                            if len(tool_res) > 0:
+                                tool_text: list = json.loads(tool_res[0].text)
+                                for text in tool_text:
+                                    if type(text) == str:
+                                        yield ToolDeltaEvent(call_id, text)
+                                    if type(text) == dict:
+                                        yield ToolDeltaEvent(call_id, str(text))
+                                tool_result = FunctionCallOutput(call_id, tool_res[0].text)
+                                messages.append(tool_result.to_dict())
+                                yield tool_result
                         except Exception as e:
                             res = f"CallTool Error：{e}"
                             tool_result = FunctionCallOutput(call_id, res)
                             yield tool_result
+                            messages.append(tool_result.to_dict())
                             yield ToolResultEvent(call_id, res)
-                            return
                     elif type(event) == TokenEvent:
                         yield event
                     elif type(event) == StopEvent:

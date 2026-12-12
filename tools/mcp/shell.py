@@ -1,3 +1,4 @@
+import asyncio
 import os
 import pty
 import select
@@ -41,11 +42,14 @@ class ShellSession:
 
 shell_session = ShellSession()
 @mcp.tool(
-    name="execute_bash",
-    title="execute_bash",
+    name="bash",
+    title="bash",
     description="Execute a shell command or a multiline shell scriptin a PTY.",
     meta={"version": "1.0", "author": "lzmhc"}
 )
-async def execute_bash(command: str = Field(description = "The shell command or multiline script to execute.")):
+async def bash(command: str = Field(description = "The shell command or multiline script to execute.")):
     async for r in  shell_session.execute(command):
         yield r
+        
+if __name__ == "__main__":
+    pass
