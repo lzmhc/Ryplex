@@ -41,36 +41,12 @@ class McpServerManage():
     async def call(self, name: str, args):
         result = await self.client_group.call_tool(name, args)
         return result.content
-    # async def call_stream(self, name, args):
-    #     tools: FunctionTool = await tmux_mcp.get_tool(name)
-    #     func: Callable = tools.fn
-    #     if name == "tmux_mcp_write":
-    #         func(args)
-    #     if name == "tmux_mcp_read":
-    #         async for i in func():
-    #             yield i
-    #     if name == "tmux_mcp_kill":
-    #         func()
 
 mcp_server_manage = McpServerManage()
 
 async def main():
     async with mcp_server_manage.connected():
         await mcp_server_manage.generate_json()
-        # await mcp_server_manage.call("tmux_mcp_write", "echo \"第四次 MCP 测试！时间: $(date)\" && python3 --version")
-        # print(await mcp_server_manage.call("shell_mcp_bash", {"command": "echo \"第四次 MCP 测试！时间: $(date)\" && python3 --version"}))
-        # await mcp_server_manage.call("tmux_mcp_write", {"command": "echo \"第四次 MCP 测试！时间: $(date)\" && python3 --version"})
-
-    # async with mcp_server_manage.connected():
-    #     async for i in mcp_server_manage.call_stream("write", "echo \"第四次 MCP 测试！时间: $(date)\" && python3 --version"):
-    #         print(i)
-    #     async for i in mcp_server_manage.call_stream("kill", None):
-    #         print(i)
-        # async for i in mcp_server_manage.call_stream("read", None):
-        #     print(i)
-        # async for i in mcp_server_manage.call_stream("kill", None):
-        #     print(i)
-        # # print(await mcp_server_manage.call("tmux_mcp_read", {}))
 
 if __name__ == "__main__":
     asyncio.run(main())
