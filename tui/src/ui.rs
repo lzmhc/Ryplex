@@ -113,7 +113,6 @@ fn draw_left(
     let scroll = app.scroll;
     let scroll_line = Paragraph::new(format!("总:{max_scroll} 行:{scroll}"))
         .style(Style::default().fg(Color::LightMagenta))
-        .alignment(Alignment::Center)
         .block(Block::bordered().borders(Borders::BOTTOM));
     let prompt_tokens = app.prompt_tokens;
     let completion_tokens = app.completion_tokens;
@@ -356,7 +355,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: & mut App) {
         );
     let input_text: String = app.input.clone().into_iter().collect();
     let input = Paragraph::new(input_text)
-        .wrap(Wrap { trim: true })
+        .wrap(Wrap { trim: false })
         .block(block.clone());
     let inner_area = block.inner(area);
     let w = inner_area.width;
